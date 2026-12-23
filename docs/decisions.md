@@ -371,6 +371,47 @@ Reported from the product. Unit tests cover the messages; **none of this has bee
   nothing under the finger can scroll that way. With the keyboard open, a drag down closes only the keyboard.
 - The skeleton is the text color, but faint. Its fixed grays didn't show on an off-white background.
 
+## Speech in the background
+
+Phase 1 of [plugins and speech](plans/plugins-and-speech.md). The test app is `apps/speech-test`, built
+and installed on the iPhone 14 Pro (iOS 26.6) on 23 December 2026. **The tests haven't been run yet**, so
+there is no result on background recording or text quality.
+
+### Languages on the iPhone
+
+Read by the app from the phone:
+
+- **`expo-speech-recognition` on the device:** `en-US`, `en-ID`, `en-PH` and `en-SA`, of the 63 languages
+  it lists. The others need the internet. This may depend on which dictation languages the phone has.
+- **`SpeechAnalyzer`:** 30, including `de`, `es`, `fr`, `it`, `ja`, `ko`, `pt`, `yue` and `zh`. The English
+  and Spanish ones were already downloaded.
+
+### From reading `expo-speech-recognition` 58.2.0
+
+- When the audio device changes while the app isn't in front, it stops with `interrupted`. In front, it
+  starts its microphone again.
+- A phone call stops it with `interrupted`. It never starts again by itself.
+
+### How the test app works
+
+- **The first engine is started again** whenever it ends without Stop: at once the first time, then after a
+  growing pause. "No stretch over 5 seconds" can't be judged without this, and it shows whether a start
+  works unseen. A switch turns it off.
+- **`SpeechAnalyzer` keeps one session**, and only its microphone is started again after a call or a device
+  change.
+- Both set up the audio session the same way, so they hear alike.
+- **The log is written natively**, so it keeps what happens while JavaScript is asleep. A heartbeat every
+  10 seconds has the battery, heat and how much audio has arrived. Volume events are only counted.
+- The saved audio is 16-bit at 48 kHz, about 350 MB an hour. Setting the rate keeps the file readable when
+  the microphone changes.
+- Only the first engine saves audio, which is what the second is compared on.
+
+### Checked without the iPhone's microphone
+
+The analyzer code that doesn't need a microphone was run on the Mac (macOS 26.7) on a generated clip: both
+sentences came out right, with times, and converting the audio neither lost nor repeated any. The app
+builds, opens on the iPhone and lists the languages. Recording with either engine hasn't been tried.
+
 ## Scrolling
 
 `decelerationRate="normal"` must be set on the webview. When it is missing, the native default is 0,

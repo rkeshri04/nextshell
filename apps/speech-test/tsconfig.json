@@ -1,0 +1,9 @@
+{
+  "extends": ["expo/tsconfig.base", "../../tsconfig.base.json"],
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "jsx": "react-jsx",
+    "customConditions": ["react-native"]
+  },
+  "include": ["**/*.ts", "**/*.tsx"]
+}

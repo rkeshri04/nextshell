@@ -1,0 +1,19 @@
+{
+  "name": "speech-test",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "expo": "~58.1.5",
+    "expo-speech-recognition": "58.2.0",
+    "react": "19.3.0",
+    "react-native": "0.88.2"
+  },
+  "devDependencies": {
+    "@react-native/metro-config": "0.88.2",
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3"
+  }
+}

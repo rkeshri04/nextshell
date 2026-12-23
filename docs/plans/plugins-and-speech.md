@@ -10,7 +10,7 @@ Test results and the reasons behind decisions go in [decisions.md](../decisions.
 
 | Phase                            | Where             | Status                                   |
 | -------------------------------- | ----------------- | ---------------------------------------- |
-| 1. Test speech in the background | a throwaway app   | Not started                              |
+| 1. Test speech in the background | a throwaway app   | App built, tests on the iPhone to do     |
 | 2. Plugin system                 | nextshell         | Not started                              |
 | 3. Speech plugin                 | a new package     | Waits for phases 1 and 2                 |
 | 4. Apple's newer engine          | the speech plugin | Only if phase 1 or real use calls for it |
@@ -77,12 +77,12 @@ before anything is built on them, and is deleted afterwards:
 
 The second engine needs a little Swift, only for this test. **Ask before writing it.**
 
-- [ ] Start and stop buttons, the text with its times, and a log of every event that is kept on the phone
-- [ ] The background mode `audio`, and the reasons for the microphone and speech recognition
-- [ ] `expo-speech-recognition`, on the device only and continuous, saving its audio to a file
-- [ ] `SpeechAnalyzer`, live from the microphone
-- [ ] A list of the languages each engine supports on this iPhone
-- [ ] `SpeechAnalyzer` on the audio file saved by the first engine, so that both hear exactly the same
+- [x] Start and stop buttons, the text with its times, and a log of every event that is kept on the phone
+- [x] The background mode `audio`, and the reasons for the microphone and speech recognition
+- [x] `expo-speech-recognition`, on the device only and continuous, saving its audio to a file
+- [x] `SpeechAnalyzer`, live from the microphone
+- [x] A list of the languages each engine supports on this iPhone
+- [x] `SpeechAnalyzer` on the audio file saved by the first engine, so that both hear exactly the same
 
 Try each engine on its own, with a recorded lecture playing nearby:
 

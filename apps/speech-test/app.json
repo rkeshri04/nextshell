@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "Speech Test",
+    "slug": "nextshell-speech-test",
+    "version": "0.1.0",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "dev.nextshell.speechtest",
+      "infoPlist": {
+        "UIBackgroundModes": ["audio"],
+        "UIFileSharingEnabled": true,
+        "LSSupportsOpeningDocumentsInPlace": true
+      }
+    },
+    "plugins": [
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Records speech to test transcription.",
+          "speechRecognitionPermission": "Turns the recorded speech into text."
+        }
+      ]
+    ]
+  }
+}
