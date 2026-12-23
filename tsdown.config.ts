@@ -14,4 +14,5 @@ const shared: UserConfig = {
 export default defineConfig([
   { ...shared, cwd: "packages/web", entry: ["src/index.ts", "src/tailwind.ts"] },
   { ...shared, cwd: "packages/native", entry: ["src/index.ts", "src/config.ts"] },
+  { ...shared, cwd: "packages/speech", entry: ["src/index.ts", "src/web.ts"] },
 ]);
