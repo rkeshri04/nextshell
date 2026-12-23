@@ -15,8 +15,7 @@ Test results and the reasons behind decisions go in [decisions.md](../decisions.
 | 3. Speech plugin                 | a new package     | Waits for phase 2                        |
 | 4. Apple's newer engine          | the speech plugin | Part of phase 3                          |
 
-The longer tests of phase 1 are still to do. [decisions.md](../decisions.md#speech-in-the-background) lists
-them.
+Next, in a new session: the speech plugin (phase 3). It needs the plugin system, so phase 2 is built first.
 
 ## The problem
 
@@ -70,6 +69,14 @@ What it lacks:
 long audio. Not every phone or language has it, so an app has to ask at runtime.
 
 ## Phase 1: test speech in the background
+
+**Done on 23 December 2026.**
+
+- Built `apps/speech-test`, which runs both engines and logs what happens, and installed it on the iPhone.
+- Listed the languages each engine supports there.
+- A short run of each, under 2 minutes: both kept going with the phone locked, and `SpeechAnalyzer`'s text was
+  far better. It is the engine to use.
+- The longer tests in the table below are **not run**. They wait until everything is built.
 
 A small Expo app with one screen, separate from nextshell. It answers two questions
 before anything is built on them, and is deleted afterwards:
