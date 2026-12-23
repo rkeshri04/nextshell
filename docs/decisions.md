@@ -545,8 +545,12 @@ On 23 December 2026:
   in order, with the test playing the app.
 - The demo app builds in Release, and the packed package has the right files.
 
-**Not tested on the iPhone yet:** the plugin itself. That includes 60 minutes locked, a call, AirPods, a
-download, a language change, sign-out, closing the app, battery and heat.
+By hand on the iPhone, the same day: with the phone locked, a timer rang and was stopped from the lock screen.
+The plugin listened again before the phone was unlocked, and the page showed the stretch it had missed. So what
+was changed after the first timer test works.
+
+**Not tested on the iPhone, or not reported:** 60 minutes locked, a real call, AirPods, a download, a language
+change, sign-out, closing the app, battery and heat.
 
 ## Scrolling
 

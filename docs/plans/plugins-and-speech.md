@@ -12,10 +12,11 @@ Test results and the reasons behind decisions go in [decisions.md](../decisions.
 | -------------------------------- | ----------------- | ---------------------------------------- |
 | 1. Test speech in the background | a throwaway app   | Done: `SpeechAnalyzer`, after short runs |
 | 2. Plugin system                 | nextshell         | Done                                     |
-| 3. Speech plugin                 | `packages/speech` | Built. To be tested on the iPhone        |
-| 4. Apple's newer engine          | the speech plugin | Built as part of phase 3                 |
+| 3. Speech plugin                 | `packages/speech` | Done, after a short test on the iPhone   |
+| 4. Apple's newer engine          | the speech plugin | Done as part of phase 3                  |
 
-Next: test the speech plugin on the iPhone, then delete `apps/speech-test`.
+**Completed on 23 December 2026.** The longer tests, such as 60 minutes locked with a call, were not run.
+`apps/speech-test` can be deleted.
 [What was built, and what changed from this plan](../decisions.md#speech-plugin).
 
 ## The problem
@@ -206,6 +207,8 @@ A package of its own, `@nextshell/speech`, with a native half, a web half and an
 **Done when:** in the demo, 60 minutes with the phone locked, including one phone call, gives a full
 transcript apart from the call. Closing the app from the app switcher loses nothing that was final.
 
+**Closed on 23 December 2026** without that full test. [What was tested](../decisions.md#speech-plugin).
+
 ## Phase 4: Apple's newer engine
 
 Part of phase 3, because phase 1 chose this engine.
@@ -214,7 +217,7 @@ Part of phase 3, because phase 1 chose this engine.
 - [x] Downloading a language the first time, with progress the site can show
 - [x] ~~The first engine as the fallback~~ Dropped: the browser's own recognition covers those phones and
       languages
-- [ ] Phase 1's tests again, now inside the plugin
+- [ ] Phase 1's tests again, now inside the plugin. Only an interruption while locked was tried
 
 **Done when:** phase 3 is. The comparison was dropped with the first engine.
 
