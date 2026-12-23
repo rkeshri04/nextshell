@@ -19,6 +19,7 @@
     "react": "*",
     "react-native": "*",
     "react-native-screens": "*",
+    "react-native-teleport": "*",
     "react-native-webview": "*"
   },
   "devDependencies": {
@@ -30,6 +31,7 @@
     "react-dom": "19.3.0",
     "react-native": "0.88.2",
     "react-native-screens": "~4.31.0",
+    "react-native-teleport": "1.3.0",
     "react-native-webview": "14.0.1",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"

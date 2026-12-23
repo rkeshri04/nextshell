@@ -2,19 +2,28 @@
 
 import { PROTOCOL_VERSION } from "@nextshell/protocol";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useRef, useTransition } from "react";
 import { onNativeMessage, postToNative } from "./bridge";
 
 export function NativeProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const [isOpening, startOpening] = useTransition();
+  const wasOpening = useRef(false);
 
   useEffect(() => {
     const unsubscribe = onNativeMessage((message) => {
-      if (message.type === "open") router.replace(message.path);
+      // `replace`, so there is no way back to the page this webview was on before.
+      if (message.type === "open") startOpening(() => router.replace(message.path));
+      if (message.type === "prefetch") router.prefetch(message.path);
     });
     postToNative({ type: "ready", protocol: PROTOCOL_VERSION });
     return unsubscribe;
   }, [router]);
+
+  useEffect(() => {
+    if (wasOpening.current && !isOpening) postToNative({ type: "opened" });
+    wasOpening.current = isOpening;
+  }, [isOpening]);
 
   return children;
 }

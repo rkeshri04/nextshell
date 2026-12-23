@@ -7,7 +7,7 @@ import {
   type WebToNative,
 } from "@nextshell/protocol";
 import { type Ref, useImperativeHandle, useRef } from "react";
-import { Linking, StyleSheet, useColorScheme } from "react-native";
+import { Linking, StyleSheet, useColorScheme, View } from "react-native";
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from "react-native-webview";
 import { isSameSite } from "./config";
 
@@ -34,6 +34,7 @@ const DISABLE_ZOOM = `(() => {
 export type WebPageHandle = {
   /** Messages sent before the page has hydrated are queued. */
   send(message: NativeToWeb): void;
+  isReady(): boolean;
   /** Goes back within the page, such as after a query change. Returns false if it can't. */
   goBack(): boolean;
   /** The address the page is on now. */
@@ -44,10 +45,12 @@ type Props = {
   ref?: Ref<WebPageHandle>;
   /** Only the first value is used. Later navigation goes through `send`. */
   initialUrl: string;
+  /** Hides the page behind a plain background. */
+  isCovered?: boolean;
   onMessage(message: WebToNative): void;
 };
 
-export function WebPage({ ref, initialUrl, onMessage }: Props) {
+export function WebPage({ ref, initialUrl, isCovered, onMessage }: Props) {
   const webView = useRef<WebView<object>>(null);
   const source = useRef({ uri: initialUrl }).current;
   const ready = useRef(false);
@@ -65,6 +68,7 @@ export function WebPage({ ref, initialUrl, onMessage }: Props) {
       if (ready.current) inject(message);
       else queue.current.push(message);
     },
+    isReady: () => ready.current,
     goBack() {
       const { canGoBack } = location.current;
       if (canGoBack) webView.current?.goBack();
@@ -95,25 +99,28 @@ export function WebPage({ ref, initialUrl, onMessage }: Props) {
   }
 
   return (
-    <WebView<object>
-      ref={webView}
-      source={source}
-      // `shouldLoad` decides. The whitelist only compares prefixes, so it would let
-      // https://shop.example.evil.example through.
-      originWhitelist={["*"]}
-      onShouldStartLoadWithRequest={shouldLoad}
-      onNavigationStateChange={handleNavigation}
-      onMessage={handleMessage}
-      applicationNameForUserAgent={`${USER_AGENT_TOKEN}/${PROTOCOL_VERSION}`}
-      injectedJavaScriptBeforeContentLoaded={DISABLE_ZOOM}
-      setBuiltInZoomControls={false} // Android
-      // Lets the page scroll clear of the tab bar without any CSS from the site.
-      contentInsetAdjustmentBehavior="automatic"
-      // Left unset, react-native-webview passes 0 to iOS and scrolling loses its momentum.
-      decelerationRate="normal"
-      style={[styles.webView, { backgroundColor }]}
-    />
+    <View style={styles.fill}>
+      <WebView<object>
+        ref={webView}
+        source={source}
+        // `shouldLoad` decides. The whitelist only compares prefixes, so it would let
+        // https://shop.example.evil.example through.
+        originWhitelist={["*"]}
+        onShouldStartLoadWithRequest={shouldLoad}
+        onNavigationStateChange={handleNavigation}
+        onMessage={handleMessage}
+        applicationNameForUserAgent={`${USER_AGENT_TOKEN}/${PROTOCOL_VERSION}`}
+        injectedJavaScriptBeforeContentLoaded={DISABLE_ZOOM}
+        setBuiltInZoomControls={false} // Android
+        // Lets the page scroll clear of the tab bar without any CSS from the site.
+        contentInsetAdjustmentBehavior="automatic"
+        // Left unset, react-native-webview passes 0 to iOS and scrolling loses its momentum.
+        decelerationRate="normal"
+        style={[styles.fill, { backgroundColor }]}
+      />
+      {isCovered && <View style={[StyleSheet.absoluteFill, { backgroundColor }]} />}
+    </View>
   );
 }
 
-const styles = StyleSheet.create({ webView: { flex: 1 } });
+const styles = StyleSheet.create({ fill: { flex: 1 } });

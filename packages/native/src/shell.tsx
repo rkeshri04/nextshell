@@ -1,7 +1,7 @@
 import type { WebToNative } from "@nextshell/protocol";
 import { type Href, router, Stack, useFocusEffect, useNavigation, useTheme } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { BackHandler, type NativeSyntheticEvent, Platform } from "react-native";
+import { BackHandler, type NativeSyntheticEvent, Platform, StyleSheet, View } from "react-native";
 import {
   ScreenStack,
   type TabSelectedEvent,
@@ -9,12 +9,14 @@ import {
   type TabsHostNavStateRequest,
 } from "react-native-screens";
 import { SafeAreaView } from "react-native-screens/experimental";
+import { Portal, PortalHost, PortalProvider } from "react-native-teleport";
 import { resolveRoute, type ShellConfig } from "./config";
 import { PageScreen } from "./page-screen";
 import {
   closePage,
   createPage,
   findTabByTopPage,
+  type Page,
   popToFirstPage,
   pushPage,
   type Stacks,
@@ -40,6 +42,14 @@ export function Shell({ config }: { config: ShellConfig }) {
     latest.current = update(latest.current);
     setStacks(latest.current);
   }, []);
+
+  /** A webview that has already loaded the site, for the next page to open in. */
+  const [spare, setSpareState] = useState<Page>();
+  const latestSpare = useRef(spare);
+  const setSpare = (page?: Page) => {
+    latestSpare.current = page;
+    setSpareState(page);
+  };
 
   /** The native tab bar owns the selection. `baseProvenance` is the last change it reported. */
   const [selection, setSelection] = useState<TabsHostNavStateRequest>({
@@ -84,8 +94,46 @@ export function Shell({ config }: { config: ShellConfig }) {
     visitTab(index, new URL(selectedScreenKey, url).href);
   }
 
+  /** The spare waits on the first tab's page. A link there opens the tab, so no screen needs it. */
+  function prepareSpare() {
+    if (latestSpare.current) return;
+    setSpare(createPage(nextId.current++, "", new URL(tabs[0].path, url).href));
+  }
+
+  /** Uses the spare if it has loaded. Otherwise a new webview is faster than waiting for it. */
+  function openPage(tab: number, path: string, title: string) {
+    const spare = latestSpare.current;
+    const spareWebPage = spare && webPages.get(spare.id);
+    if (spare && spareWebPage?.isReady()) {
+      spareWebPage.send({ type: "open", path });
+      setSpare(undefined);
+      change((all) =>
+        pushPage(all, tab, { ...createPage(spare.id, title, spare.startUrl), isCovered: true }),
+      );
+    } else {
+      const page = createPage(nextId.current++, title, new URL(path, url).href);
+      change((all) => pushPage(all, tab, page));
+    }
+  }
+
   function handleMessage(id: number, message: WebToNative) {
     switch (message.type) {
+      case "ready":
+        // Also sent when Next.js fell back to loading the whole page.
+        change((all) => updatePage(all, id, { isCovered: false }));
+        // Later spares wait until a screen has finished sliding in.
+        if (id < tabs.length) prepareSpare();
+        return;
+      case "opened":
+        return change((all) => updatePage(all, id, { isCovered: false }));
+      case "prefetch": {
+        const webPage = latestSpare.current && webPages.get(latestSpare.current.id);
+        const { path } = message;
+        if (webPage?.isReady() && resolveRoute(config, path).type === "push") {
+          webPage.send({ type: "prefetch", path });
+        }
+        return;
+      }
       case "navigate":
         return navigate(id, message.path, message.title);
       case "back": {
@@ -106,10 +154,8 @@ export function Shell({ config }: { config: ShellConfig }) {
     if (tab === -1 || !navigation.isFocused()) return;
     const destination = resolveRoute(config, path);
     switch (destination.type) {
-      case "push": {
-        const page = createPage(nextId.current++, title, new URL(path, url).href);
-        return change((all) => pushPage(all, tab, page));
-      }
+      case "push":
+        return openPage(tab, path, title);
       case "native":
         return router.push(path as Href);
       case "tab":
@@ -127,10 +173,45 @@ export function Shell({ config }: { config: ShellConfig }) {
     setSelection((last) => ({ ...last, selectedScreenKey: tabs[index]?.path ?? "" }));
   }
 
+  const renderWebPage = (page: Page) =>
+    page.startUrl && (
+      <WebPage
+        ref={(handle) => {
+          if (handle) webPages.set(page.id, handle);
+          return () => {
+            webPages.delete(page.id);
+          };
+        }}
+        initialUrl={page.startUrl}
+        isCovered={page.isCovered}
+        onMessage={(message) => handleMessage(page.id, message)}
+      />
+    );
+
+  const openedPages = stacks.flatMap((stack) => stack.slice(1));
+  // In the order they were created, so a webview keeps its place when it becomes a screen.
+  const portals = (spare ? [...openedPages, spare] : openedPages).sort((a, b) => a.id - b.id);
+
   return (
-    <>
+    <PortalProvider>
       {/* Each page has its own header. */}
       <Stack.Screen options={{ headerShown: false }} />
+      {/* The spare loads here, behind the tabs. Outside the window it wouldn't load on iOS. Once a
+          screen has a host with its ID, the live webview moves there. */}
+      <SafeAreaView
+        // Below the status bar, as in a screen. Otherwise the page would shift when it moves.
+        edges={{ top: true }}
+        style={StyleSheet.absoluteFill}
+        aria-hidden
+      >
+        <View style={styles.fill}>
+          {portals.map((page) => (
+            <Portal key={page.id} hostName={String(page.id)} style={StyleSheet.absoluteFill}>
+              {renderWebPage(page)}
+            </Portal>
+          ))}
+        </View>
+      </SafeAreaView>
       <Tabs.Host
         navStateRequest={selection}
         // Without this, a late update from here could undo a tab the user has just tapped.
@@ -147,27 +228,21 @@ export function Shell({ config }: { config: ShellConfig }) {
             {/* On iOS the page scrolls behind the tab bar and the webview adds the space itself. */}
             <SafeAreaView edges={{ bottom: Platform.OS === "android" }}>
               <ScreenStack
-                style={{ flex: 1 }}
+                style={styles.fill}
                 nativeContainerStyle={{ backgroundColor: colors.background }}
               >
-                {stacks[index]?.map((page) => (
+                {stacks[index]?.map((page, depth) => (
                   <PageScreen
                     key={page.id}
                     page={page}
                     onAction={(label) => webPages.get(page.id)?.send({ type: "action", label })}
+                    onAppear={depth > 0 ? prepareSpare : undefined}
                     onClose={(count) => change((all) => closePage(all, page.id, count))}
                   >
-                    {page.startUrl && (
-                      <WebPage
-                        ref={(handle) => {
-                          if (handle) webPages.set(page.id, handle);
-                          return () => {
-                            webPages.delete(page.id);
-                          };
-                        }}
-                        initialUrl={page.startUrl}
-                        onMessage={(message) => handleMessage(page.id, message)}
-                      />
+                    {depth === 0 ? (
+                      renderWebPage(page)
+                    ) : (
+                      <PortalHost name={String(page.id)} style={styles.fill} />
                     )}
                   </PageScreen>
                 ))}
@@ -176,6 +251,8 @@ export function Shell({ config }: { config: ShellConfig }) {
           </Tabs.Screen>
         ))}
       </Tabs.Host>
-    </>
+    </PortalProvider>
   );
 }
+
+const styles = StyleSheet.create({ fill: { flex: 1 } });

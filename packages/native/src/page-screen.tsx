@@ -13,13 +13,15 @@ type SymbolIcon = Extract<Extract<HeaderButton, { type: "button" }>["icon"], { t
 type Props = {
   page: Page;
   onAction(label: string): void;
+  /** The screen has finished sliding in, or is showing again. */
+  onAppear?(): void;
   /** The user went back, by `count` screens. */
   onClose(count: number): void;
   children: ReactNode;
 };
 
 /** One web page as a native screen, with its own header. Must be a child of `ScreenStack`. */
-export function PageScreen({ page, onAction, onClose, children }: Props) {
+export function PageScreen({ page, onAction, onAppear, onClose, children }: Props) {
   const { colors, dark } = useTheme();
   const { title = page.title, actions } = page.header;
 
@@ -53,6 +55,7 @@ export function PageScreen({ page, onAction, onClose, children }: Props) {
       style={StyleSheet.absoluteFill}
       contentStyle={{ backgroundColor: colors.background }}
       headerConfig={headerConfig}
+      onAppear={onAppear}
       onDismissed={({ nativeEvent }) => onClose(nativeEvent.dismissCount)}
       onHeaderBackButtonClicked={() => onClose(1)} // Android
     >

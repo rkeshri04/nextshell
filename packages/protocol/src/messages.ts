@@ -15,6 +15,10 @@ export type WebToNative =
   | { type: "ready"; protocol: number }
   /** A link to another page was followed. The app decides how to open it. */
   | { type: "navigate"; path: string; title?: string }
+  /** A finger landed on a link, so the app can get the page ready. */
+  | { type: "prefetch"; path: string }
+  /** The page asked for with `open` is showing. */
+  | { type: "opened" }
   /** `router.back()` was called. The app decides what to go back to. */
   | { type: "back" }
   /** What the page's native header shows. Without a title, it shows the link's or the tab's. */
@@ -23,6 +27,8 @@ export type WebToNative =
 export type NativeToWeb =
   /** Show another page in place of this one, with the page's own Next.js router. */
   | { type: "open"; path: string }
+  /** Get another page ready to open. */
+  | { type: "prefetch"; path: string }
   /** A header action was tapped. */
   | { type: "action"; label: string };
 
@@ -43,12 +49,15 @@ type Schema<M extends { type: string }> = {
 const webToNative: Schema<WebToNative> = {
   ready: { protocol: number },
   navigate: { path, title: optionalString },
+  prefetch: { path },
+  opened: {},
   back: {},
   header: { title: optionalString, actions: headerActions },
 };
 
 const nativeToWeb: Schema<NativeToWeb> = {
   open: { path },
+  prefetch: { path },
   action: { label: string },
 };
 

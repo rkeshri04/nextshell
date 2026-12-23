@@ -8,6 +8,8 @@ export type Page = {
   title: string;
   /** What the page asked for with `<NativeHeader>`. */
   header: { title?: string; actions: HeaderAction[] };
+  /** The preloaded webview is still showing the page it waited on. */
+  isCovered?: boolean;
 };
 
 /** The open pages of each tab, with the visible one last. A tab's first page never closes. */

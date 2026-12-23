@@ -36,15 +36,23 @@ test("inside the app, a tap asks the app and Next.js opens its answer", async ({
   await expect(page.locator("nav")).toBeHidden();
   await expect.poll(sent).toContainEqual({ type: "ready", protocol: 1 });
 
-  await page.getByRole("link", { name: "#1099" }).tap();
+  const order = page.getByRole("link", { name: "#1099" });
+  await order.dispatchEvent("touchstart");
+  await expect.poll(sent).toContainEqual({ type: "prefetch", path: "/orders/1099" });
+  await receive({ type: "prefetch", path: "/orders/1099" });
+  await expect(page).toHaveURL("/");
+
+  await order.tap();
   await expect
     .poll(sent)
     .toContainEqual({ type: "navigate", path: "/orders/1099", title: "Order 1099" });
   await expect(page).toHaveURL("/");
 
   const historyLength = await page.evaluate(() => history.length);
+  expect(await sent()).not.toContainEqual({ type: "opened" });
   await receive({ type: "open", path: "/orders/1099" });
   await expect(page).toHaveURL("/orders/1099");
+  await expect.poll(sent).toContainEqual({ type: "opened" });
   // Going back must never show the page the webview was on before.
   expect(await page.evaluate(() => history.length)).toBe(historyLength);
 

@@ -16,6 +16,16 @@ test("accepts a header with or without a title and icons", () => {
 
 test("accepts messages without fields", () => {
   expect(parseWebToNative({ type: "back" })).toEqual({ type: "back" });
+  expect(parseWebToNative({ type: "opened" })).toEqual({ type: "opened" });
+});
+
+test("a prefetch goes both ways, and only for the site's own pages", () => {
+  const prefetch = { type: "prefetch", path: "/orders/1" };
+  const elsewhere = { type: "prefetch", path: "https://evil.example" };
+  for (const parse of [parseWebToNative, parseNativeToWeb]) {
+    expect(parse(prefetch)).toEqual(prefetch);
+    expect(parse(elsewhere)).toBeNull();
+  }
 });
 
 test("keeps unknown fields, so newer peers can add them", () => {

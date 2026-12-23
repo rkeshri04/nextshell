@@ -8,6 +8,12 @@ export function pathToOtherPage(href: string, currentUrl: string): string | null
   return to.pathname + to.search + to.hash;
 }
 
+/** Tells the app which page is likely to open next. */
+export function prefetchInApp(href: string) {
+  const path = isNative() && pathToOtherPage(href, location.href);
+  if (path) postToNative({ type: "prefetch", path });
+}
+
 /** Hands a navigation to the app. Returns false when Next.js should handle it as usual. */
 export function navigateInApp(href: string, title?: string): boolean {
   if (!isNative()) return false;
