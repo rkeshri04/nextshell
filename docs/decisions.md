@@ -62,6 +62,11 @@ On iOS 26 and later, Expo Router's header is see-through by default and the page
 it. We set `headerTransparent: false`. Automatic insets would keep the glass look, but could shift
 the page when the spare moves into its screen. Revisit in milestone 2.
 
+## Scrolling
+
+`decelerationRate="normal"` must be set on the webview. When it is missing, the native default is 0,
+not iOS's 0.998, and scrolling stops as if it hit a wall. Found by hand on an iPhone in all modes.
+
 ## Not tested
 
 - Android: not built or run. No Android SDK on the development machine.

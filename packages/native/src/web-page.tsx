@@ -84,6 +84,8 @@ export function WebPage({
       applicationNameForUserAgent={native ? `${USER_AGENT_TOKEN}/${PROTOCOL_VERSION}` : undefined}
       allowsBackForwardNavigationGestures={!native}
       contentInsetAdjustmentBehavior="never"
+      // Left unset, react-native-webview passes 0 to iOS and scrolling loses its momentum.
+      decelerationRate="normal"
       style={[styles.webView, { backgroundColor }]}
     />
   );
