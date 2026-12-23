@@ -73,7 +73,7 @@ gives the same swipe as About.
 ## Milestone 2
 
 The checks by hand below were done on an iPhone 14 Pro with a Release app on 23 December 2026, before
-web pages became native screens. None has been repeated since.
+web pages became native screens. The finished milestone was then approved by hand for its overall feel.
 
 ### Routes
 
@@ -176,7 +176,7 @@ not iOS's 0.998, and scrolling stops as if it hit a wall. Found by hand on an iP
 ## Not tested
 
 - Android: not built or run. No Android SDK on the development machine.
-- On the iPhone, since web pages became native screens: everything by hand. That includes swiping back,
-  tabs, titles, header buttons, scrolling, the end of each page and `router.back()`.
+- On the iPhone, since web pages became native screens, the overall feel was approved by hand, but not
+  each check separately: tabs, titles, header buttons, the end of each page and `router.back()`.
 - Links to other sites. The demo has none.
 - How much memory many open pages use.

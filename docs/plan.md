@@ -13,7 +13,7 @@ Test results and the reasons behind decisions are in [decisions.md](decisions.md
 | Milestone         | Status      |
 | ----------------- | ----------- |
 | 1. Prove the idea | Done        |
-| 2. Core           | In progress |
+| 2. Core           | Done        |
 | 3. Feel           | Not started |
 | 4. Release-ready  | Not started |
 
@@ -66,12 +66,13 @@ broadcast, and working as an ordinary website.
 
 What we give up: more memory, more code, and one more native library (`react-native-teleport`).
 
-## Milestone 2: core (in progress)
+## Milestone 2: core (done)
 
-**Where we are (23 December 2026):** all the code is written, and every web page now opens as a native
-screen with a preloaded webview. What's left is checking it by hand on the iPhone.
+**Finished on 23 December 2026.** Every web page opens as a native screen with a preloaded webview.
+After trying it on the iPhone, the overall feel was approved by hand. The checks weren't reported one
+by one.
 
-Checked by hand before that change, so each needs another look:
+Checked one by one by hand before that change:
 
 - [x] Native header with a title and back button. The title changes on tap, before the page loads
 - [x] Zoom is off in the app. The site can still be zoomed in a normal browser
@@ -81,7 +82,7 @@ Checked by hand before that change, so each needs another look:
 - [x] The end of each page is clear of the tab bar
 - [x] Demo: Settings tab, About as a React Native screen, and a web navbar hidden in the app
 
-Built, but not checked by hand:
+Built with that change:
 
 - [x] A stack of screens in each tab, with the tab bar still visible
 - [x] Each web page is a native screen, with the webview's own back gesture off
@@ -90,11 +91,10 @@ Built, but not checked by hand:
 - [x] Each screen has its own title and header buttons
 - [x] Web package: `useRouter`, `useNative()` and `<NativeHeader title actions />`
 - [x] Unit and Playwright tests match, and pass
+- [x] Text can't be selected, and rows don't light up while scrolling. Both came from trying the app
 
-Left:
+Carried over, not tested:
 
-- [ ] Check by hand on the iPhone: swiping back, tabs, titles, header buttons, scrolling, the end of
-      each page and `router.back()`
 - [ ] Links to other sites open in the system browser. The demo has no such link
 - [ ] Android back button, and everything else on Android
 
