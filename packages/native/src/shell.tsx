@@ -1,4 +1,4 @@
-import type { WebToNative } from "@nextshell/protocol";
+import type { NativeToWeb, WebToNative } from "@nextshell/protocol";
 import {
   type Href,
   router,
@@ -30,6 +30,7 @@ import { Dim } from "./dim";
 import { ErrorScreen } from "./error-screen";
 import { playHaptic } from "./haptics";
 import { PageScreen } from "./page-screen";
+import { handlePluginMessage, type ShellPlugin } from "./plugins";
 import {
   closePage,
   closeSheets,
@@ -56,11 +57,15 @@ import { WebPage, type WebPageHandle } from "./web-page";
 /** Someone waiting longer than this should see that the app is running. */
 const SPLASH_TIMEOUT_MS = 5000;
 
+const NO_PLUGINS: ShellPlugin[] = [];
+
 // Before anything renders. Otherwise the splash screen goes away with the first empty screen.
 SplashScreen.preventAutoHideAsync();
 
 type Props = {
   config: ShellConfig;
+  /** Native features the site can use with `usePlugin`, made with `definePlugin`. */
+  plugins?: ShellPlugin[];
   /**
    * Replaces the native tab bar. Called only while the tab bar should show, so return a component
    * instead of using hooks in it.
@@ -68,7 +73,7 @@ type Props = {
   renderTabBar?(props: TabBarProps): ReactNode;
 };
 
-export function Shell({ config, renderTabBar }: Props) {
+export function Shell({ config, plugins = NO_PLUGINS, renderTabBar }: Props) {
   const { tabs, url } = config;
   const [siteTheme, setSiteTheme] = useState<SiteTheme>({ colors: {} });
   const systemBackground = getBackground(config)[useColorScheme() === "dark" ? "dark" : "light"];
@@ -207,6 +212,21 @@ export function Shell({ config, renderTabBar }: Props) {
     setSpare(createPage(nextId.current++, "", tabUrl(0)));
   }
 
+  // A plugin's events go to every page that listens. Each `WebPage` leaves out the others.
+  useEffect(() => {
+    const stops = plugins.map((plugin) =>
+      plugin.connect((event) => {
+        for (const [id, webPage] of webPages) {
+          // The spare would confirm a kept event that no one has seen.
+          if (event.seq === undefined || id !== latestSpare.current?.id) webPage.send(event);
+        }
+      }),
+    );
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [plugins, webPages]);
+
   // Also hidden as soon as the first page is ready or has failed.
   useEffect(() => {
     const timer = setTimeout(SplashScreen.hide, SPLASH_TIMEOUT_MS);
@@ -278,6 +298,8 @@ export function Shell({ config, renderTabBar }: Props) {
     setIsSignedIn(signedIn);
     if (before === undefined) return;
     setSpare(undefined);
+    // Events that are still waiting may belong to the account that just signed out.
+    if (!signedIn) for (const plugin of plugins) plugin.clear();
     if (signedIn) {
       change((all) => reloadOtherPages(all, id));
       visitTab(latestTab.current);
@@ -338,6 +360,13 @@ export function Shell({ config, renderTabBar }: Props) {
         return change((all) => updatePage(all, id, { backdrop: message.opacity }));
       case "haptic":
         return playHaptic(message.style);
+      case "call":
+      case "listen":
+      case "confirm": {
+        // Looked up again for each reply, which can come after the webview has been replaced.
+        const reply = (answer: NativeToWeb) => webPages.get(id)?.send(answer);
+        return handlePluginMessage(plugins, message, reply, id === latestSpare.current?.id);
+      }
       case "broadcast": {
         // The spare too, because it has already loaded a page. Unloaded pages load afresh later.
         for (const [otherId, webPage] of webPages) if (otherId !== id) webPage.send(message);
@@ -408,6 +437,7 @@ export function Shell({ config, renderTabBar }: Props) {
           };
         }}
         initialUrl={page.startUrl}
+        pluginNames={plugins.map(({ name }) => name)}
         backgroundColor={backgroundColor}
         isCovered={page.isCovered}
         isClosable={!isFirstPage(page) && page !== spare}

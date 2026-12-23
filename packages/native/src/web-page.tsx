@@ -1,5 +1,6 @@
 import {
   type NativeToWeb,
+  PLUGINS_TOKEN,
   PROTOCOL_VERSION,
   parseWebToNative,
   toInjectedScript,
@@ -88,6 +89,8 @@ export type WebPageHandle = {
 
 type Props = {
   ref?: Ref<WebPageHandle>;
+  /** The names of the app's plugins, so the page knows them before it first draws. */
+  pluginNames: string[];
   /** Only the first value is used. Later navigation goes through `send`. */
   initialUrl: string;
   backgroundColor: string;
@@ -106,8 +109,14 @@ type Props = {
   onKilled(): void;
 };
 
+const userAgentName = (pluginNames: string[]) => {
+  const shell = `${USER_AGENT_TOKEN}/${PROTOCOL_VERSION}`;
+  return pluginNames.length > 0 ? `${shell} ${PLUGINS_TOKEN}/${pluginNames.join(",")}` : shell;
+};
+
 export function WebPage({
   ref,
+  pluginNames,
   initialUrl,
   backgroundColor,
   isCovered = false,
@@ -123,6 +132,10 @@ export function WebPage({
   const ready = useRef(false);
   const painted = useRef(false);
   const queue = useRef<NativeToWeb[]>([]);
+  /** Plugin messages have to carry this. A frame inside the page can't read it. */
+  const key = useRef(Math.random().toString(36).slice(2)).current;
+  /** The plugin events the document has asked for, so others aren't sent to it. */
+  const listening = useRef(new Set<string>()).current;
   const location = useRef({ url: initialUrl, canGoBack: false });
   const [hasHistory, setHasHistory] = useState(false);
   const canGoBack = isClosable || hasHistory;
@@ -141,6 +154,7 @@ export function WebPage({
 
   useImperativeHandle(ref, () => ({
     send(message) {
+      if (message.type === "event" && !listening.has(`${message.plugin}/${message.event}`)) return;
       if (ready.current) inject(message);
       else queue.current.push(message);
     },
@@ -179,6 +193,7 @@ export function WebPage({
       ready.current = false;
       painted.current = false;
       scrollY.current = 0;
+      listening.clear();
       onDocument();
       return;
     }
@@ -189,6 +204,9 @@ export function WebPage({
       return;
     }
     const message = parseWebToNative(nativeEvent.data);
+    // The address alone lets through a sandboxed frame that was loaded from the site.
+    if (message && "key" in message && message.key !== key) return;
+    if (message?.type === "listen") listening.add(`${message.plugin}/${message.event}`);
     if (message?.type === "scroll") scrollY.current = message.y;
     if (message?.type === "ready") {
       clearTimeout(errorPageTimer.current);
@@ -238,9 +256,14 @@ export function WebPage({
         renderError={() => <View />}
         onContentProcessDidTerminate={onKilled}
         onRenderProcessGone={onKilled} // Android
-        applicationNameForUserAgent={`${USER_AGENT_TOKEN}/${PROTOCOL_VERSION}`}
+        applicationNameForUserAgent={userAgentName(pluginNames)}
         injectedJavaScriptBeforeContentLoaded={
-          REPORT_DOCUMENT + REPORT_PAINT + DISABLE_ZOOM + DISABLE_TEXT_SELECTION
+          // Only in the page itself, not in its frames.
+          `window.nextshellKey="${key}";` +
+          REPORT_DOCUMENT +
+          REPORT_PAINT +
+          DISABLE_ZOOM +
+          DISABLE_TEXT_SELECTION
         }
         setBuiltInZoomControls={false} // Android
         // Lets a page in a sheet scroll clear of the home indicator without any CSS from the site.
