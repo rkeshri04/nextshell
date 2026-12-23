@@ -84,6 +84,7 @@ export default defineShell({
 | `url`        | Yes      | Where the site runs. Links to any other origin open in the system browser               |
 | `tabs`       | Yes      | One or more tabs. Each has a `title`, the `path` it starts on, and an `icon`            |
 | `rules`      | No       | How pages open. The first matching rule wins, and pages without a rule open with `push` |
+| `header`     | No       | Whether web pages have the native header. Defaults to `true`                            |
 | `background` | No       | The color shown until a page has drawn itself. Defaults to white, and black in the dark |
 
 An `icon` is the name of an [SF Symbol](https://developer.apple.com/sf-symbols/).
@@ -97,27 +98,52 @@ one of:
 | `sheet`  | The page opens over everything, such as for a form                                     |
 | `native` | The app shows its own Expo Router screen at that path instead, built with React Native |
 
-A link to a tab's path always switches to that tab.
+A rule can also change the bars around a web page:
+
+| Option             | What happens                                                             |
+| ------------------ | ------------------------------------------------------------------------ |
+| `header: false`    | The page has no native header, so it needs its own, or a back button     |
+| `fullScreen: true` | The page has neither the header nor the tab bar. Only for `open: "push"` |
+
+`header` also works on a tab, for its first page. A link to a tab's path always switches to that tab.
+
+### A custom tab bar
+
+The native tab bar takes its colors from `<NativeTheme>`. To replace it, pass a component to the shell:
+
+```tsx
+<Shell config={config} renderTabBar={(props) => <MyTabBar {...props} />} />;
+```
+
+It gets `tabs`, `selectedIndex` and `onSelect(index)`, all typed as `TabBarProps`, and is left out whenever
+the tab bar should be hidden. It has to keep clear of the home indicator itself. The demo has
+[an example](apps/demo-native/src/tab-bar.tsx). Build the app with `EXPO_PUBLIC_CUSTOM_TABS=1` to try it.
 
 ## Web package reference
 
 Everything here comes from `@nextshell/web`, and is safe to use in a normal browser.
 
-| Export                          | In the app                                                                                | In a browser           |
-| ------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------- |
-| `<NativeProvider>`              | Connects the page to the app. Goes around everything in the root layout                   | Does nothing           |
-| `<NativeScript>`                | Sets `data-native` on `<html>` before the page shows. Goes in `<head>`. Takes a `nonce`   | Does nothing           |
-| `<NativeSession signedIn>`      | Hides the tabs when signed out, and drops old pages when that changes                     | Does nothing           |
-| `<Link>`                        | Opens a page as a screen. Takes `nativeTitle`, shown while the page loads                 | `next/link`            |
-| `useRouter()`                   | `push()` opens a screen and `back()` closes it. `push()` takes `nativeTitle` as an option | Next.js's `useRouter`  |
-| `<NativeHeader title actions>`  | Sets the header's title and buttons                                                       | Shows nothing          |
-| `broadcast(name, data?)`        | Tells every open page that something changed                                              | Only reaches this page |
-| `useBroadcast(name, onReceive)` | Runs a function for each broadcast with that name                                         | Same, for this page    |
-| `haptic(style?)`                | Plays `selection`, `light`, `medium`, `heavy`, `success`, `warning` or `error`            | Does nothing           |
-| `useNative()`                   | `true`, after the page has hydrated                                                       | `false`                |
+| Export                             | In the app                                                                                | In a browser           |
+| ---------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------- |
+| `<NativeProvider>`                 | Connects the page to the app. Goes around everything in the root layout                   | Does nothing           |
+| `<NativeScript>`                   | Sets `data-native` on `<html>` before the page shows. Goes in `<head>`. Takes a `nonce`   | Does nothing           |
+| `<NativeSession signedIn>`         | Hides the tabs when signed out, and drops old pages when that changes                     | Does nothing           |
+| `<Link>`                           | Opens a page as a screen. Takes `nativeTitle`, shown while the page loads                 | `next/link`            |
+| `useRouter()`                      | `push()` opens a screen and `back()` closes it. `push()` takes `nativeTitle` as an option | Next.js's `useRouter`  |
+| `<NativeHeader title actions>`     | Sets the header's title and buttons                                                       | Shows nothing          |
+| `<NativeBackButton>`               | A back button for pages without the header, when there is something to go back to         | Shows nothing          |
+| `<NativeFullScreen>`               | Hides the header and the tab bar while mounted                                            | Does nothing           |
+| `<NativeTheme>`                    | Gives the bars the site's colors: `background`, `bar`, `text` and `tint`                  | Does nothing           |
+| `broadcast(name, data?, options?)` | Tells every open page that something changed                                              | Only reaches this page |
+| `useBroadcast(name, onReceive)`    | Runs a function for each broadcast with that name                                         | Same, for this page    |
+| `haptic(style?)`                   | Plays `selection`, `light`, `medium`, `heavy`, `success`, `warning` or `error`            | Does nothing           |
+| `useNative()`                      | `true`, after the page has hydrated                                                       | `false`                |
 
 Each header action has a `label`, an `onPress` function and an optional `icon`, which is an SF Symbol.
 Labels must differ from each other.
+
+`push()` also takes `samePage: true`, which changes the page inside the current screen instead of opening
+a new one. `broadcast()` takes `{ skipSelf: true }` to leave out the page that sends it.
 
 `<NativeSession>` is for sites with accounts. See
 [how to use it](docs/existing-app.md#6-if-people-sign-in).

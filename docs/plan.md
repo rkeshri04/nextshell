@@ -10,13 +10,13 @@ Test results and the reasons behind decisions are in [decisions.md](decisions.md
 
 ## Status
 
-| Milestone         | Status                              |
-| ----------------- | ----------------------------------- |
-| 1. Prove the idea | Done                                |
-| 2. Core           | Done                                |
-| 3. Feel           | Done                                |
-| 4. Release-ready  | Built, waiting for a check by hand  |
-| 5. Real sites     | First half built, not tried by hand |
+| Milestone         | Status                               |
+| ----------------- | ------------------------------------ |
+| 1. Prove the idea | Done                                 |
+| 2. Core           | Done                                 |
+| 3. Feel           | Done                                 |
+| 4. Release-ready  | Built, waiting for a check by hand   |
+| 5. Real sites     | Fixes tried, options not yet by hand |
 
 **Decided on 23 December 2026: every web page opens as a real iOS screen, using a preloaded webview
 (mode C).** This replaces the earlier decision that day to use one webview per tab (mode A). After
@@ -170,21 +170,22 @@ Still open:
 
 Findings from putting an existing product in the app. Version 0.1 assumed a simple site.
 
-Fixes that any real site needs, built on 23 December 2026 and not yet tried by hand:
+Fixes that any real site needs, built and tried by hand in the demo on 23 December 2026:
 
 - [x] `<NativeSession>`: no tabs when signed out, and every tab starts again after signing out
 - [x] The tabs load in advance, and a skeleton stays until the page has painted
 - [x] Pages end above the tab bar, instead of 83 points too low
 - [x] A `nonce` prop on `<NativeScript>`
-- [ ] Try them on the iPhone, with the demo and with the product
+- [ ] Try them with the product
 
-Options to add next:
+Options, built on 23 December 2026 and not yet tried by hand:
 
-- [ ] `header: false`, and a back button component for the web
-- [ ] Tab bar styling or a slot for a custom one, and full-screen pages
-- [ ] Theme colors reported by the site, so the bars match it
-- [ ] A `samePage` option on `push()`
-- [ ] A `broadcast` that can skip the page that sent it
+- [x] `header: false`, and a back button component for the web
+- [x] Tab bar colors, a slot for a custom tab bar, and full-screen pages
+- [x] Theme colors reported by the site, so the bars match it
+- [x] A `samePage` option on `push()`
+- [x] A `broadcast` that can skip the page that sent it
+- [ ] Try them on the iPhone, including a custom tab bar
 
 **Done when:** the product works in the app without workarounds.
 

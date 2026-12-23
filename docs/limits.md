@@ -31,7 +31,11 @@ These apply to version 0.1.
 
 ## The app
 
-- React Native screens can't send or receive broadcasts.
+- React Native screens can't send or receive broadcasts, and don't get the colors from `<NativeTheme>`.
+- On iOS 26 the tab bar is see-through. It takes `tint`, and shows `bar` behind it, but its other icons stay
+  light or dark with the phone, not with the site.
+- A full-screen page still ends below the status bar and above the home indicator.
+- When you swipe back from a full-screen page, the tab bar comes back once the swipe has finished.
 - iOS ignores `background` on the splash screen itself, unless the splash screen has an image.
 - With the phone on its side, a site has to keep clear of the camera itself, with
   `env(safe-area-inset-left)` and `env(safe-area-inset-right)`.

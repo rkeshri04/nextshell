@@ -267,8 +267,34 @@ html:not([data-native]) .row:active,
 }
 ```
 
+**Give the bars your site's colors**, once in the root layout, inside `<NativeProvider>`. Any CSS color
+works, and the app follows when the site switches between light and dark:
+
+```tsx
+<NativeTheme
+  background="var(--background)"
+  bar="var(--card)"
+  text="var(--foreground)"
+  tint="var(--primary)"
+/>;
+```
+
+If your variables only hold numbers, as in older shadcn/ui themes, write `hsl(var(--background))`.
+
+**Keep your own header** with `header: false` in `shell.config.ts`, for all pages, one tab or one rule. Put
+`<NativeBackButton />` in it. The button takes a `className`, and only shows when there is a way back.
+
+**Go full screen** with a rule, such as `{ path: "/chat/:id", fullScreen: true }`. For part of the time, such
+as while a video plays, render `<NativeFullScreen />` instead. Such a page needs a `<NativeBackButton />` too.
+
+**Stay in the same screen** for steps or filters that have their own address:
+
+```tsx
+router.push("/checkout/payment", { samePage: true });
+```
+
 **Set `background`** in `shell.config.ts` if your pages aren't plain white or black. Otherwise they
-flash as they open.
+flash as they open. The app uses it until the first page has reported its colors.
 
 ## 6. If people sign in
 
@@ -293,5 +319,8 @@ Pass `undefined` while the hook is still loading.
 
 Only report a change once it is complete, so after the session cookie has been set or cleared. The app
 loads pages right away, and they would still see the old session.
+
+After signing in, replace the sign-in page instead of adding to its history, with `router.replace()` or
+`redirect("/", RedirectType.replace)`. Otherwise going back leads to it.
 
 Before you ship, read the [known limits](limits.md).

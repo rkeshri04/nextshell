@@ -282,9 +282,10 @@ On 23 December 2026:
 
 ## Milestone 5
 
-From putting an existing product in the app. Built on 23 December 2026. **None of it has been tried on the
-iPhone yet.** Unit tests cover the page logic and the messages, and Playwright signing in and out on the
-site.
+From putting an existing product in the app. Built on 23 December 2026. Signing in and out, loading and the
+tab bar fix were tried by hand on the iPhone in the demo and approved. **The bars, colors, `samePage` and
+`skipSelf` haven't been tried on the iPhone yet.** Unit tests cover the page logic and the messages, and
+Playwright the site's side.
 
 ### Signing in and out
 
@@ -317,6 +318,33 @@ Reported from the product: pushed screens were laid out 83 points too tall, the 
   that uses `env(safe-area-inset-bottom)` would also add the space twice.
 - Ending the whole stack above the bar is right for all of these, and is what Android already did. We give up
   pages showing through the see-through tab bar of iOS 26.
+
+### Pages without the app's bars
+
+- **`header: false` and `fullScreen` are rules**, so a page opens the right way at once. A page that reported
+  this itself would first slide in with the bars. `<NativeFullScreen>` exists for changes while it is open.
+- These pages still end below the status bar and above the home indicator, so a site needs no CSS for them.
+  The space above takes the `bar` color.
+- `<NativeBackButton>` needs to know whether there is a way back, which only the app knows. The app tells the
+  page when it is ready and whenever the answer changes.
+- The error screen has its own back button on such a page. A page that crashes or loads a new document gets its
+  bars back until it asks again.
+- A sheet ignores `<NativeFullScreen>`, because `react-native-screens` rebuilds a sheet whose header changes.
+
+### Colors
+
+- `<NativeTheme>` turns any CSS color into `#rrggbb` by painting it on a canvas, because React Native can't
+  read `var()` or `oklch()`. See-through colors are painted over `background`.
+- It looks again when the system switches between light and dark, and when an attribute on `<html>` or
+  `<body>` changes, which is how sites switch themselves.
+- The app decides from `background` whether its own bars are dark. It doesn't set the native tab bar to dark or
+  light. From source, on iOS 26 that is set on a view above the bar, which could reach the webviews and change
+  the site's `prefers-color-scheme`.
+
+### A custom tab bar
+
+`renderTabBar` takes a React Native component. The native tabs stay underneath with their bar hidden, so
+pages, stacks and swiping work the same.
 
 ## Scrolling
 
