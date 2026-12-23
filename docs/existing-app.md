@@ -16,7 +16,7 @@ pnpm install
 pnpm packages
 ```
 
-This creates `nextshell-web-0.1.0.tgz` and `nextshell-native-0.1.0.tgz` in `nextshell/dist`. Your
+This creates `nextshell-web-0.2.0.tgz` and `nextshell-native-0.2.0.tgz` in `nextshell/dist`. Your
 project refers to these files, so keep them. To build the site or app on another machine, copy them
 into your project first and install them from there.
 
@@ -25,7 +25,7 @@ into your project first and install them from there.
 In your site's folder:
 
 ```sh
-npm install ../nextshell/dist/nextshell-web-0.1.0.tgz
+npm install ../nextshell/dist/nextshell-web-0.2.0.tgz
 ```
 
 Add the script and the provider to the root layout, and `suppressHydrationWarning` to `<html>`, because
@@ -95,7 +95,7 @@ cd app
 npx expo install expo-router expo-build-properties expo-constants expo-haptics expo-linking \
   expo-splash-screen react-native-safe-area-context react-native-screens react-native-webview \
   react-native-teleport@1.3.0
-npm install ../nextshell/dist/nextshell-native-0.1.0.tgz
+npm install ../nextshell/dist/nextshell-native-0.2.0.tgz
 npm pkg set main=expo-router/entry
 rm App.tsx index.ts app.json
 mkdir -p src/app
