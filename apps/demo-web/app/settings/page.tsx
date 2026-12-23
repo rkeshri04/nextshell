@@ -23,6 +23,7 @@ const settings = [
 export default function SettingsPage() {
   const native = useNative();
   const battery = usePlugin("battery");
+  const speech = usePlugin("speech");
   return (
     <main>
       <ul className="list">
@@ -45,6 +46,13 @@ export default function SettingsPage() {
           <li>
             <Link className="row" href="/battery">
               Battery
+            </Link>
+          </li>
+        )}
+        {speech && (
+          <li>
+            <Link className="row" href="/speech">
+              Speech
             </Link>
           </li>
         )}

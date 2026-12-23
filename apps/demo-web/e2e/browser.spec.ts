@@ -357,6 +357,8 @@ test("a browser is offered no plugin", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Battery" })).toBeHidden();
   await page.goto("/battery");
   await expect(page.getByText("only be read in the app")).toBeVisible();
+  await page.goto("/speech");
+  await expect(page.getByText("only be written down in the app")).toBeVisible();
 });
 
 test("inside the app, a page calls a plugin and confirms its events", async ({ browser }) => {
@@ -398,5 +400,53 @@ test("inside the app, a page calls a plugin and confirms its events", async ({ b
   await receive({ type: "event", plugin: "battery", event: "change", data, seq: 1 });
   await expect(page.getByRole("listitem")).toContainText("75%, charging");
   await expect.poll(sent).toContainEqual({ ...message, type: "confirm", seq: 1 });
+  await context.close();
+});
+
+test("inside the app, a page joins a running session and adds waiting text once, in order", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    userAgent: "Test NextShell/1 NextShellPlugins/battery,speech",
+  });
+  const page = await context.newPage();
+  // Plays the app: a session is running, and three pieces waited, one of them sent twice.
+  await page.addInitScript(() => {
+    const send = (detail: object) =>
+      window.dispatchEvent(new CustomEvent("nextshell:message", { detail }));
+    const words = { session: "1766484000000-a", language: "en-US", isFinal: true };
+    const texts = [
+      { ...words, index: 2, start: 65, end: 70, text: "Second." },
+      { ...words, index: 0, start: 5, end: 10, text: "First." },
+      { ...words, index: 0, start: 5, end: 10, text: "First." },
+    ];
+    const gap = { session: words.session, index: 1, start: 10, end: 65, reason: "interrupted" };
+    const postMessage = (json: string) => {
+      const { type, event, method, id, plugin } = JSON.parse(json);
+      if (plugin !== "speech") return;
+      setTimeout(() => {
+        if (method === "getSession") {
+          const session = { language: "fr-FR", isMuted: false, elapsed: 70, problem: null };
+          send({ type: "result", plugin, id, value: { session: words.session, ...session } });
+        } else if (type === "listen" && event === "text") {
+          texts.forEach((data, i) => {
+            send({ type: "event", plugin, event, data, seq: i + 1 });
+          });
+        } else if (type === "listen" && event === "gap") {
+          send({ type: "event", plugin, event, data: gap, seq: 4 });
+        }
+      });
+    };
+    Object.assign(window, { nextshellKey: "secret", ReactNativeWebView: { postMessage } });
+  });
+
+  await page.goto("/speech");
+  await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
+  await expect(page.getByRole("combobox")).toHaveValue("fr-FR");
+  await expect(page.getByRole("listitem").filter({ hasText: /\d:\d\d$/ })).toHaveText([
+    "First.0:05",
+    "55.0 s not heard: a call or another app0:10",
+    "Second.1:05",
+  ]);
   await context.close();
 });

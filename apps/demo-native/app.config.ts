@@ -31,6 +31,13 @@ export default {
       "expo-splash-screen",
       { backgroundColor: background.light, dark: { backgroundColor: background.dark } },
     ],
+    [
+      "@nextshell/speech",
+      {
+        microphonePermission: "Records what you want to have written down.",
+        speechRecognitionPermission: "Turns the recording into text.",
+      },
+    ],
     ["expo-build-properties", { android: { usesCleartextTraffic: isLocalHttp } }],
   ],
 } satisfies ExpoConfig;
