@@ -35,6 +35,20 @@ test("a scroll position goes both ways", () => {
   }
 });
 
+test("a broadcast goes both ways, with or without data", () => {
+  for (const parse of [parseWebToNative, parseNativeToWeb]) {
+    const message = { type: "broadcast", name: "orders", data: { id: "1" } };
+    expect(parse(message)).toEqual(message);
+    expect(parse({ type: "broadcast", name: "orders" })).not.toBeNull();
+    expect(parse({ type: "broadcast", data: 1 })).toBeNull();
+  }
+});
+
+test("only known haptics are accepted", () => {
+  expect(parseWebToNative({ type: "haptic", style: "success" })).not.toBeNull();
+  expect(parseWebToNative({ type: "haptic", style: "toString" })).toBeNull();
+});
+
 test("keeps unknown fields, so newer peers can add them", () => {
   expect(parseWebToNative({ type: "navigate", path: "/", extra: 1 })).not.toBeNull();
 });

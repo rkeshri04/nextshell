@@ -56,7 +56,10 @@ test("inside the app, a tap asks the app and Next.js opens its answer", async ({
   // Going back must never show the page the webview was on before.
   expect(await page.evaluate(() => history.length)).toBe(historyLength);
 
-  const actions = [{ label: "Next order", icon: "chevron.down" }];
+  const actions = [
+    { label: "Edit", icon: "pencil" },
+    { label: "Next order", icon: "chevron.down" },
+  ];
   await expect.poll(sent).toContainEqual({ type: "header", title: "Order 1099", actions });
   await receive({ type: "action", label: "Next order" });
   await expect
@@ -71,6 +74,62 @@ test("inside the app, a tap asks the app and Next.js opens its answer", async ({
   await receive({ type: "open", path: "/settings" });
   await expect(page.getByText("The app")).toBeVisible();
   await expect.poll(sent).toContainEqual({ type: "header", actions: [] });
+  await context.close();
+});
+
+test("saving an order in a browser updates the order and the list", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "#1090" }).tap();
+  await page.getByRole("link", { name: "Edit order" }).tap();
+  await expect(page).toHaveURL("/orders/1090/edit");
+  const customer = `Test ${Date.now()}`;
+  await page.getByLabel("Customer").fill("");
+  await page.getByRole("button", { name: "Save" }).tap();
+  await expect(page.getByText("Couldn’t save")).toBeVisible();
+  await page.getByLabel("Customer").fill(customer);
+  await page.getByRole("button", { name: "Save" }).tap();
+  await expect(page).toHaveURL("/orders/1090");
+  await expect(page.getByRole("heading", { name: customer })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("link", { name: `${customer} #1090` })).toBeVisible();
+});
+
+test("inside the app, saving in a sheet refreshes the other pages", async ({ browser }) => {
+  const context = await browser.newContext({ userAgent: "Test NextShell/1", hasTouch: true });
+  await context.addInitScript(() => {
+    const sent: string[] = [];
+    Object.assign(window, {
+      sent,
+      ReactNativeWebView: { postMessage: (m: string) => sent.push(m) },
+    });
+  });
+  const list = await context.newPage();
+  const sheet = await context.newPage();
+  const sentBy = (page: typeof list) =>
+    page.evaluate(() => (window as unknown as { sent: string[] }).sent.map((m) => JSON.parse(m)));
+  const send = (page: typeof list, detail: object) =>
+    page.evaluate(
+      (d) => window.dispatchEvent(new CustomEvent("nextshell:message", { detail: d })),
+      detail,
+    );
+
+  await list.goto("/");
+  await expect.poll(() => sentBy(list)).toContainEqual({ type: "ready", protocol: 1 });
+  await sheet.goto("/orders/1080/edit");
+  await expect(sheet.getByRole("button", { name: "Save" })).toBeHidden();
+  const customer = `Test ${Date.now()}`;
+  await sheet.getByLabel("Customer").fill(customer);
+  await expect.poll(() => sentBy(sheet)).toContainEqual({ type: "ready", protocol: 1 });
+  await send(sheet, { type: "action", label: "Save" });
+
+  const saved = { type: "broadcast", name: "orders" };
+  await expect.poll(() => sentBy(sheet)).toContainEqual({ type: "back" });
+  const messages = await sentBy(sheet);
+  expect(messages).toContainEqual({ type: "haptic", style: "success" });
+  expect(messages).toContainEqual(saved);
+  await expect(list.getByRole("link", { name: customer })).toBeHidden();
+  await send(list, saved);
+  await expect(list.getByRole("link", { name: customer })).toBeVisible();
   await context.close();
 });
 

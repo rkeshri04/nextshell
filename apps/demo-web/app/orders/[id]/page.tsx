@@ -1,5 +1,7 @@
+import { Link } from "@nextshell/web";
 import { notFound } from "next/navigation";
 import { getOrder, orders } from "../../../lib/orders";
+import { RefreshOrders } from "../refresh-orders";
 import { BackButton } from "./back-button";
 import { OrderHeader } from "./order-header";
 
@@ -9,6 +11,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   return (
     <main>
       <OrderHeader id={order.id} nextId={orders[orders.indexOf(order) + 1]?.id} />
+      <RefreshOrders />
       <div className="detail">
         <h1>{order.customer}</h1>
         <p className="muted">
@@ -23,6 +26,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           </li>
         ))}
       </ul>
+      <Link className="row browser-only" href={`/orders/${order.id}/edit`}>
+        Edit order
+      </Link>
       <BackButton />
     </main>
   );

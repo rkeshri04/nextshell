@@ -1,3 +1,6 @@
+export type { HapticStyle } from "@nextshell/protocol";
+export { broadcast, useBroadcast } from "./broadcast";
+export { haptic } from "./haptic";
 export { NativeHeader } from "./header";
 export { Link } from "./link";
 export { NativeProvider } from "./provider";

@@ -173,7 +173,8 @@ style `[data-pressed]` and limit `:active` to browsers with `html:not([data-nati
 
 ### Losing and reloading a page's webview
 
-Not tried by hand yet. The page logic is covered by unit tests, and scroll restoring by Playwright.
+Tried by hand on the iPhone and approved on 23 December 2026. The page logic also has unit tests, and
+scroll restoring a Playwright test.
 
 - **One mechanism for three cases:** a webview killed by iOS, a page above the cap, and Retry. The page
   gives up its webview and later gets a new one with the same address. What the user typed and the
@@ -201,6 +202,44 @@ Not tried by hand yet. The page logic is covered by unit tests, and scroll resto
 - A page that is still blank after 1 second shows a spinner.
 - A connection that drops halfway through a page isn't detected, because `react-native-webview` doesn't
   report it.
+
+### Startup and appearance
+
+Not tried by hand yet.
+
+- **The splash screen** stays until the first page is ready or has failed, for at most 5 seconds. After
+  that an empty page with a spinner shows. It is plain, without a logo, so the app seems to start with
+  an empty page.
+- `background` in the shell config sets the color shown before a page has drawn itself, for light and
+  dark. It defaults to white and black. A site with other colors should set it, or pages flash as they
+  open. Without a splash image, iOS ignores these colors on the splash screen itself.
+- **The keyboard** is left to iOS. The webview scrolls a focused field into view and keeps the bar with
+  arrows above the keyboard, because a number keyboard has no other way to close.
+- **Safe areas:** the app takes care of the top and bottom. With the phone on its side, a site has to
+  use `env(safe-area-inset-left)` and `right` itself, as the demo does.
+- `expo prebuild` clears the `ios` folder in SDK 58, including the signing team set in Xcode.
+
+### Sheets
+
+Not tried by hand yet. Unit tests cover the page logic, and Playwright the messages of a saved form.
+
+- `open: "sheet"` in the shell config. A sheet is one more page in its tab's stack, shown by
+  `react-native-screens` as an iOS page sheet, so `router.back()`, the error screen and recovery work
+  the same. Sites need no new function to close one.
+- It opens in the spare, like any page, and that webview is thrown away when the sheet closes.
+- Sheets have an X on the left. Buttons from `<NativeHeader>` go on the right.
+- A link from a sheet to an ordinary page closes the sheet first, because iOS can only push a page
+  below it.
+- Swiping a sheet down loses what was typed, without a warning.
+
+### Broadcast and haptics
+
+- `broadcast(name, data)` reaches every open page, including its own, and the spare. Pages without a
+  webview load afresh later anyway. In a browser it only reaches the page itself.
+- A page below other screens may be paused by iOS and only finish refreshing when it shows again.
+- React Native screens can't send or receive broadcasts yet.
+- `haptic()` plays iOS's selection, impact and notification haptics through `expo-haptics`. In a
+  browser it does nothing.
 
 ## Scrolling
 

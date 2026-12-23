@@ -7,5 +7,9 @@ export default defineShell({
     { title: "Orders", path: "/", icon: "list.bullet" },
     { title: "Settings", path: "/settings", icon: "gear" },
   ],
-  rules: [{ path: "/about", open: "native" }],
+  rules: [
+    { path: "/about", open: "native" },
+    { path: "/orders/new", open: "sheet" },
+    { path: "/orders/:id/edit", open: "sheet" },
+  ],
 });

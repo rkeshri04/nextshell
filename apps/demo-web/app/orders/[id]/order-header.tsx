@@ -9,5 +9,10 @@ export function OrderHeader({ id, nextId }: { id: string; nextId?: string }) {
     icon: "chevron.down",
     onPress: () => router.push(`/orders/${nextId}`, { nativeTitle: `Order ${nextId}` }),
   };
-  return <NativeHeader title={`Order ${id}`} actions={next ? [next] : []} />;
+  const edit = {
+    label: "Edit",
+    icon: "pencil",
+    onPress: () => router.push(`/orders/${id}/edit`, { nativeTitle: `Edit order ${id}` }),
+  };
+  return <NativeHeader title={`Order ${id}`} actions={next ? [edit, next] : [edit]} />;
 }

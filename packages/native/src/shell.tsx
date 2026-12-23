@@ -1,5 +1,5 @@
 import type { WebToNative } from "@nextshell/protocol";
-import { type Href, router, Stack, useFocusEffect, useNavigation, useTheme } from "expo-router";
+import { type Href, router, SplashScreen, Stack, useFocusEffect, useNavigation } from "expo-router";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   AppState,
@@ -7,6 +7,7 @@ import {
   type NativeSyntheticEvent,
   Platform,
   StyleSheet,
+  useColorScheme,
   View,
 } from "react-native";
 import {
@@ -17,11 +18,13 @@ import {
 } from "react-native-screens";
 import { SafeAreaView } from "react-native-screens/experimental";
 import { Portal, PortalHost, PortalProvider } from "react-native-teleport";
-import { resolveRoute, type ShellConfig } from "./config";
+import { getBackground, resolveRoute, type ShellConfig } from "./config";
 import { ErrorScreen } from "./error-screen";
+import { playHaptic } from "./haptics";
 import { PageScreen } from "./page-screen";
 import {
   closePage,
+  closeSheets,
   createPage,
   failPage,
   findTabByTopPage,
@@ -36,9 +39,15 @@ import {
 } from "./stacks";
 import { WebPage, type WebPageHandle } from "./web-page";
 
+/** Someone waiting longer than this should see that the app is running. */
+const SPLASH_TIMEOUT_MS = 5000;
+
+// Before anything renders. Otherwise the splash screen goes away with the first empty screen.
+SplashScreen.preventAutoHideAsync();
+
 export function Shell({ config }: { config: ShellConfig }) {
   const { tabs, url } = config;
-  const { colors } = useTheme();
+  const backgroundColor = getBackground(config)[useColorScheme() === "dark" ? "dark" : "light"];
   const navigation = useNavigation();
   const webPages = useRef(new Map<number, WebPageHandle>()).current;
   const nextId = useRef(tabs.length);
@@ -133,6 +142,12 @@ export function Shell({ config }: { config: ShellConfig }) {
     setSpare(createPage(nextId.current++, "", new URL(tabs[0].path, url).href));
   }
 
+  // Also hidden as soon as the first page is ready or has failed.
+  useEffect(() => {
+    const timer = setTimeout(SplashScreen.hide, SPLASH_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
   /** Coming back to the app, loads what iOS killed in the meantime. */
   const handleActive = useEffectEvent(() => {
     change((all) => all);
@@ -154,6 +169,7 @@ export function Shell({ config }: { config: ShellConfig }) {
   }
 
   function handleFail(id: number) {
+    if (id === 0) SplashScreen.hide();
     if (!dropSpare(id)) change((all) => failPage(all, id, placeOf(findPage(id))));
   }
 
@@ -164,7 +180,7 @@ export function Shell({ config }: { config: ShellConfig }) {
   const findPage = (id: number) => latest.current.flat().find((page) => page.id === id);
 
   /** Uses the spare if it has loaded. Otherwise a new webview is faster than waiting for it. */
-  function openPage(tab: number, path: string, title: string) {
+  function openPage(tab: number, path: string, title: string, isSheet: boolean) {
     const spare = latestSpare.current;
     const spareWebPage = spare && webPages.get(spare.id);
     if (spare && spareWebPage?.isReady()) {
@@ -175,11 +191,12 @@ export function Shell({ config }: { config: ShellConfig }) {
         pushPage(all, tab, {
           ...createPage(spare.id, title, new URL(path, url).href),
           isCovered: true,
+          isSheet,
         }),
       );
     } else {
       const page = createPage(nextId.current++, title, new URL(path, url).href);
-      change((all) => pushPage(all, tab, page));
+      change((all) => pushPage(all, tab, { ...page, isSheet }));
     }
   }
 
@@ -189,6 +206,7 @@ export function Shell({ config }: { config: ShellConfig }) {
         // A page that was reloaded stays covered until it is back where it was.
         const y = findPage(id)?.scrollY;
         if (y !== undefined) webPages.get(id)?.send({ type: "scroll", y });
+        if (id === 0) SplashScreen.hide();
         // Later spares wait until a screen has finished sliding in.
         if (id < tabs.length) prepareSpare();
         return;
@@ -198,7 +216,8 @@ export function Shell({ config }: { config: ShellConfig }) {
       case "prefetch": {
         const webPage = latestSpare.current && webPages.get(latestSpare.current.id);
         const { path } = message;
-        if (webPage?.isReady() && resolveRoute(config, path).type === "push") {
+        const { type } = resolveRoute(config, path);
+        if (webPage?.isReady() && (type === "push" || type === "sheet")) {
           webPage.send({ type: "prefetch", path });
         }
         return;
@@ -212,7 +231,13 @@ export function Shell({ config }: { config: ShellConfig }) {
       }
       case "header": {
         const { title, actions } = message;
-        change((all) => updatePage(all, id, { header: { title, actions } }));
+        return change((all) => updatePage(all, id, { header: { title, actions } }));
+      }
+      case "haptic":
+        return playHaptic(message.style);
+      case "broadcast": {
+        // The spare too, because it has already loaded a page. Unloaded pages load afresh later.
+        for (const [otherId, webPage] of webPages) if (otherId !== id) webPage.send(message);
       }
     }
   }
@@ -230,9 +255,11 @@ export function Shell({ config }: { config: ShellConfig }) {
     // Ignores a second tap while the first one is already opening a screen.
     if (tab === -1 || !navigation.isFocused()) return;
     const destination = resolveRoute(config, path);
+    if (destination.type === "sheet") return openPage(tab, path, title, true);
+    change((all) => closeSheets(all, tab));
     switch (destination.type) {
       case "push":
-        return openPage(tab, path, title);
+        return openPage(tab, path, title, false);
       case "native":
         return router.push(path as Href);
       case "tab":
@@ -268,6 +295,7 @@ export function Shell({ config }: { config: ShellConfig }) {
           };
         }}
         initialUrl={page.startUrl}
+        backgroundColor={backgroundColor}
         isCovered={page.isCovered}
         onMessage={(message) => handleMessage(page.id, message)}
         onDocument={() => handleDocument(page.id)}
@@ -326,14 +354,12 @@ export function Shell({ config }: { config: ShellConfig }) {
           >
             {/* On iOS the page scrolls behind the tab bar and the webview adds the space itself. */}
             <SafeAreaView edges={{ bottom: Platform.OS === "android" }}>
-              <ScreenStack
-                style={styles.fill}
-                nativeContainerStyle={{ backgroundColor: colors.background }}
-              >
+              <ScreenStack style={styles.fill} nativeContainerStyle={{ backgroundColor }}>
                 {stacks[index]?.map((page, depth, stack) => (
                   <PageScreen
                     key={page.id}
                     page={page}
+                    backgroundColor={backgroundColor}
                     onAction={(label) => webPages.get(page.id)?.send({ type: "action", label })}
                     onAppear={depth > 0 ? prepareSpare : undefined}
                     onClose={(count) => change((all) => closePage(all, page.id, count))}

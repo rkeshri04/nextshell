@@ -12,6 +12,7 @@ type SymbolIcon = Extract<Extract<HeaderButton, { type: "button" }>["icon"], { t
 
 type Props = {
   page: Page;
+  backgroundColor: string;
   onAction(label: string): void;
   /** The screen has finished sliding in, or is showing again. */
   onAppear?(): void;
@@ -21,7 +22,14 @@ type Props = {
 };
 
 /** One web page as a native screen, with its own header. Must be a child of `ScreenStack`. */
-export function PageScreen({ page, onAction, onAppear, onClose, children }: Props) {
+export function PageScreen({
+  page,
+  backgroundColor,
+  onAction,
+  onAppear,
+  onClose,
+  children,
+}: Props) {
   const { colors, dark } = useTheme();
   const { title = page.title, actions } = page.header;
 
@@ -35,6 +43,8 @@ export function PageScreen({ page, onAction, onAppear, onClose, children }: Prop
     // Without the previous page's name, which iOS squeezes while the screen slides in.
     backButtonDisplayMode: "minimal",
     experimental_userInterfaceStyle: dark ? "dark" : "light",
+    // Swiping down closes a sheet too, but not everyone finds that.
+    headerLeftBarButtonItems: page.isSheet ? [closeButton(() => onClose(1))] : undefined,
     // iOS lays these out from the right edge.
     headerRightBarButtonItems: actions.map((action) => iosButton(action, onAction)).reverse(),
     children: Platform.OS === "android" && actions.length > 0 && (
@@ -52,8 +62,9 @@ export function PageScreen({ page, onAction, onAppear, onClose, children }: Prop
     <ScreenStackItem
       screenId={String(page.id)}
       activityState={2}
+      stackPresentation={page.isSheet ? "pageSheet" : "push"}
       style={StyleSheet.absoluteFill}
-      contentStyle={{ backgroundColor: colors.background }}
+      contentStyle={{ backgroundColor }}
       headerConfig={headerConfig}
       onAppear={onAppear}
       onDismissed={({ nativeEvent }) => onClose(nativeEvent.dismissCount)}
@@ -63,6 +74,13 @@ export function PageScreen({ page, onAction, onAppear, onClose, children }: Prop
     </ScreenStackItem>
   );
 }
+
+const closeButton = (onPress: () => void): HeaderButton => ({
+  type: "button",
+  icon: { type: "sfSymbol", name: "xmark" },
+  accessibilityLabel: "Close",
+  onPress,
+});
 
 const iosButton = ({ label, icon }: HeaderAction, onAction: Props["onAction"]): HeaderButton => ({
   type: "button",

@@ -124,7 +124,7 @@ screen working, and swiping back from an order feels the same as from About.
 Built in four groups: reliability, startup and appearance, sheets, haptics. An item is ticked once it
 has been tried by hand on the iPhone.
 
-Built, not tried by hand yet: the error screen, recovery and the cap on live webviews. The demo has a
+All of it is built and installed. The unticked items are waiting to be tried by hand. The demo has a
 Debug page under Settings that crashes a page or answers with a server error.
 
 - [ ] Forms as native sheets, each with its own temporary webview
@@ -132,11 +132,11 @@ Debug page under Settings that crashes a page or answers with a server error.
 - [ ] Demo: New order and Edit order sheets. Saving an edit updates the detail page and the list
 - [ ] `haptic()`
 - [ ] Dark mode with no white flash
-- [ ] Native error screen with Retry
+- [x] Native error screen with Retry
 - [ ] Splash screen until the first page is ready, with a timeout
-- [ ] Recovery when the system kills a webview
+- [x] Recovery when the system kills a webview
 - [ ] Safe areas and the keyboard
-- [ ] A cap on live webviews, since every open page now has one
+- [x] A cap on live webviews, since every open page now has one
 
 **Done when:** each item has been tried by hand on the iPhone.
 

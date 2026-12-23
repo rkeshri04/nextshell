@@ -7,7 +7,7 @@ import {
   type WebToNative,
 } from "@nextshell/protocol";
 import { type Ref, useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from "react";
-import { ActivityIndicator, Linking, StyleSheet, useColorScheme, View } from "react-native";
+import { ActivityIndicator, Linking, StyleSheet, View } from "react-native";
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from "react-native-webview";
 import { isSameSite } from "./config";
 import type { Place } from "./stacks";
@@ -72,6 +72,7 @@ type Props = {
   ref?: Ref<WebPageHandle>;
   /** Only the first value is used. Later navigation goes through `send`. */
   initialUrl: string;
+  backgroundColor: string;
   /** Hides the page behind a plain background. */
   isCovered?: boolean;
   onMessage(message: WebToNative): void;
@@ -86,6 +87,7 @@ type Props = {
 export function WebPage({
   ref,
   initialUrl,
+  backgroundColor,
   isCovered = false,
   onMessage,
   onDocument,
@@ -104,7 +106,6 @@ export function WebPage({
   const [isSlow, setIsSlow] = useState(false);
   const [hasServerError, setHasServerError] = useState(false);
   const isBlank = isCovered || firstLoad === "loading" || hasServerError;
-  const backgroundColor = useColorScheme() === "dark" ? "#000" : "#fff";
 
   const isOwnSite = (url: string) => isSameSite(source.uri, url);
 

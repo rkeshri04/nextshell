@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import {
   closePage,
+  closeSheets,
   createPage,
   failPage,
   findTabByTopPage,
@@ -106,4 +107,12 @@ test("above the limit, the oldest pages that aren't close are unloaded", () => {
 test("tabs that were never visited don't count towards the limit", () => {
   const unvisited = updatePage(loaded, 1, { startUrl: undefined });
   expect(unloadDistantPages(unvisited, 0, () => ({}), 4)).toBe(unvisited);
+});
+
+test("closing sheets leaves the pages below them", () => {
+  const sheet = (id: number) => ({ ...createPage(id, "Form"), isSheet: true });
+  const open = pushPage(pushPage(stacks, 0, sheet(5)), 0, sheet(6));
+  expect(ids(closeSheets(open, 0))).toEqual(ids(stacks));
+  expect(ids(closeSheets(open, 1))).toEqual(ids(open));
+  expect(ids(closeSheets(stacks, 0))).toEqual(ids(stacks));
 });

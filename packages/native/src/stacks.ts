@@ -8,6 +8,8 @@ export type Page = {
   title: string;
   /** What the page asked for with `<NativeHeader>`. */
   header: { title?: string; actions: HeaderAction[] };
+  /** Shown as a sheet over everything, including the tabs. */
+  isSheet?: boolean;
   /** Hidden behind a plain background, because the webview isn't showing the right thing yet. */
   isCovered?: boolean;
   /** The page has no webview for now. It gets a new one when it is about to be seen. */
@@ -61,6 +63,10 @@ export function closePage(stacks: Stacks, id: number, count = 1): Stacks {
 /** Closes everything above a tab's first page. */
 export const popToFirstPage = (stacks: Stacks, tab: number): Stacks =>
   stacks.map((stack, i) => (i === tab ? stack.slice(0, 1) : stack));
+
+/** Closes the sheets on top of a tab, because a page can only be pushed below them. */
+export const closeSheets = (stacks: Stacks, tab: number): Stacks =>
+  stacks.map((stack, i) => (i === tab ? stack.filter((page) => !page.isSheet) : stack));
 
 const mapPage = (stacks: Stacks, id: number, update: (page: Page) => Page): Stacks =>
   stacks.map((stack) => stack.map((page) => (page.id === id ? update(page) : page)));

@@ -13,6 +13,7 @@ const shell = defineShell({
     { path: "/help/contact", open: "push" },
     { path: "/help/*", open: "native" },
     { path: "/orders/:id/map", open: "native" },
+    { path: "/orders/:id/edit", open: "sheet" },
   ],
 });
 
@@ -35,6 +36,7 @@ test.each([
 
 test.each([
   ["/orders/7/map", "native"],
+  ["/orders/7/edit", "sheet"],
   ["/orders/map", "push"],
   ["/orders/7/map/full", "push"],
 ])("a parameter in %s matches exactly one segment", (href, type) => {

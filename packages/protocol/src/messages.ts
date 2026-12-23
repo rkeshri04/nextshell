@@ -10,6 +10,17 @@ export type HeaderAction = {
   icon?: string;
 };
 
+const HAPTIC_STYLES = [
+  "selection",
+  "light",
+  "medium",
+  "heavy",
+  "success",
+  "warning",
+  "error",
+] as const;
+export type HapticStyle = (typeof HAPTIC_STYLES)[number];
+
 export type WebToNative =
   /** The page has hydrated and can receive messages. */
   | { type: "ready"; protocol: number }
@@ -24,7 +35,10 @@ export type WebToNative =
   /** `router.back()` was called. The app decides what to go back to. */
   | { type: "back" }
   /** What the page's native header shows. Without a title, it shows the link's or the tab's. */
-  | { type: "header"; title?: string; actions: HeaderAction[] };
+  | { type: "header"; title?: string; actions: HeaderAction[] }
+  /** Something changed that other open pages may show. The app passes it on to them. */
+  | { type: "broadcast"; name: string; data?: unknown }
+  | { type: "haptic"; style: HapticStyle };
 
 export type NativeToWeb =
   /** Show another page in place of this one, with the page's own Next.js router. */
@@ -34,12 +48,16 @@ export type NativeToWeb =
   /** Go back to where the page was before the app reloaded it. */
   | { type: "scroll"; y: number }
   /** A header action was tapped. */
-  | { type: "action"; label: string };
+  | { type: "action"; label: string }
+  /** Another page called `broadcast()`. */
+  | { type: "broadcast"; name: string; data?: unknown };
 
 type Check = (value: unknown) => boolean;
 
 const string: Check = (v) => typeof v === "string";
 const number: Check = (v) => typeof v === "number" && Number.isFinite(v);
+const anything: Check = () => true;
+const hapticStyle: Check = (v) => HAPTIC_STYLES.includes(v as HapticStyle);
 const optionalString: Check = (v) => v === undefined || string(v);
 /** A same-site path. `//host` and `/\host` are rejected because browsers read them as other origins. */
 const path: Check = (v) => typeof v === "string" && /^\/(?![/\\])/.test(v);
@@ -58,6 +76,8 @@ const webToNative: Schema<WebToNative> = {
   scroll: { y: number },
   back: {},
   header: { title: optionalString, actions: headerActions },
+  broadcast: { name: string, data: anything },
+  haptic: { style: hapticStyle },
 };
 
 const nativeToWeb: Schema<NativeToWeb> = {
@@ -65,6 +85,7 @@ const nativeToWeb: Schema<NativeToWeb> = {
   prefetch: { path },
   scroll: { y: number },
   action: { label: string },
+  broadcast: { name: string, data: anything },
 };
 
 function parse(schema: Record<string, Record<string, Check>>, input: unknown) {

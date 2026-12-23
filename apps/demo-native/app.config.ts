@@ -1,8 +1,10 @@
+import { getBackground } from "@nextshell/native/config";
 import type { ExpoConfig } from "expo/config";
 import shell from "./shell.config.ts";
 
 // Plain HTTP is only allowed when the app is built against a local http:// address.
 const isLocalHttp = shell.url.startsWith("http://");
+const background = getBackground(shell);
 const bundleId = process.env.APP_BUNDLE_ID ?? "dev.nextshell.demo";
 
 export default {
@@ -23,6 +25,12 @@ export default {
   android: { package: bundleId },
   plugins: [
     "expo-router",
+    // Plain, so the app seems to start with an empty page. Without an image, iOS ignores these colors
+    // and uses its own white or black, which is the same unless the shell config sets `background`.
+    [
+      "expo-splash-screen",
+      { backgroundColor: background.light, dark: { backgroundColor: background.dark } },
+    ],
     ["expo-build-properties", { android: { usesCleartextTraffic: isLocalHttp } }],
   ],
 } satisfies ExpoConfig;

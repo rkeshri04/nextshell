@@ -11,8 +11,11 @@ export type Tab = {
 export type Rule = {
   /** `:name` matches one segment. `*` at the end matches everything below. */
   path: Path;
-  /** `push` opens the page in the current tab. `native` opens the Expo Router screen at that path. */
-  open: "push" | "native";
+  /**
+   * `push` opens the page in the current tab. `sheet` opens it over everything, such as for a form.
+   * `native` opens the Expo Router screen at that path.
+   */
+  open: "push" | "sheet" | "native";
 };
 
 export type ShellConfig = {
@@ -23,12 +26,20 @@ export type ShellConfig = {
   tabs: [Tab, ...Tab[]];
   /** The first matching rule wins. Pages without a rule open with `push`. */
   rules?: Rule[];
+  /** Shows until a page has drawn itself. Match the site's own, or pages flash as they open. */
+  background?: Background;
 };
 
-export type Destination = { type: "push" } | { type: "native" } | { type: "tab"; index: number };
+type Background = { light: string; dark: string };
+
+export type Destination =
+  { type: "push" } | { type: "sheet" } | { type: "native" } | { type: "tab"; index: number };
 
 /** Checks the config's types and returns it unchanged. */
 export const defineShell = (config: ShellConfig): ShellConfig => config;
+
+export const getBackground = (config: ShellConfig): Background =>
+  config.background ?? { light: "#ffffff", dark: "#000000" };
 
 const segments = (pathname: string) => pathname.split("/").filter(Boolean);
 
