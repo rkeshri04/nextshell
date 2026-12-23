@@ -32,8 +32,11 @@ export type SpeechPlugin = {
     download(args: { language: string }): void;
     /** Starts a session. Fails if one is running, or if the language isn't on the phone. */
     start(args: { language: string }): { session: string };
-    /** Lets go of the microphone within the session, or listens again. */
-    setMuted(args: { isMuted: boolean }): void;
+    /**
+     * Lets go of the microphone within the session, or listens again. With `keepMicrophone`, the app hears
+     * silence instead, so iOS doesn't suspend it and it can listen again while the phone is locked.
+     */
+    setMuted(args: { isMuted: boolean; keepMicrophone?: boolean }): void;
     setLanguage(args: { language: string }): void;
     /** Lets go of the microphone, and answers once the last words are in. */
     stop(): void;

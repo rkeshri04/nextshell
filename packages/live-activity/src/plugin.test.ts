@@ -33,9 +33,11 @@ function setUp(ids: string[] = []) {
       onPress: (listener) => {
         press = listener;
       },
+      onOpen: () => {},
     },
     { folder: "file:///shared/", download, clear },
     (path) => `demo:///?page=${path}`,
+    (path, activity, button) => `demo:///?page=${path}&activity=${activity}&button=${button}`,
   );
   const call = async (method: string, args?: unknown) => plugin.methods[method]?.(args);
   return {
@@ -202,8 +204,10 @@ test("a tap that can't be read only warns", async () => {
       onPress: (listener) => {
         tap = listener;
       },
+      onOpen: () => {},
     },
     { folder: "", download: async () => {}, clear: () => {} },
+    (path) => path,
     (path) => path,
   );
   tap("a", "from an older version", 5);

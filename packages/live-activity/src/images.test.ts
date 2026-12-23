@@ -1,12 +1,15 @@
 import { expect, test, vi } from "vitest";
+import type { ReadyContent } from "./content";
 import { createImages } from "./images";
 import type { LiveActivityContent } from "./web";
 
 const show = (...addresses: string[]): LiveActivityContent => ({
   lockScreen: { row: addresses.map((image) => ({ image, width: 10, height: 10 })) },
 });
-const getNames = (content: LiveActivityContent) =>
-  (content.lockScreen as { row: { image: string }[] }).row.map(({ image }) => image);
+const getNames = (content: ReadyContent) =>
+  ((content as LiveActivityContent).lockScreen as { row: { image: string }[] }).row.map(
+    ({ image }) => image,
+  );
 
 function setUp() {
   const download = vi.fn(async (_url: string, _name: string) => {});

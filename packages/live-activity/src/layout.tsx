@@ -1,4 +1,4 @@
-import { Button, HStack, Image, ProgressView, Spacer, Text, VStack } from "@expo/ui/swift-ui";
+import { Button, HStack, Image, Link, ProgressView, Spacer, Text, VStack } from "@expo/ui/swift-ui";
 import {
   activityBackgroundTint,
   aspectRatio,
@@ -29,10 +29,15 @@ import type { Box, Colors, Font, Piece } from "./web";
  * the widget extension, so it can't use anything from outside itself except the imports above.
  */
 export function Layout(
-  content: ReadyContent,
+  ready: ReadyContent,
   environment: LiveActivityEnvironment,
 ): LiveActivityLayout {
   "widget";
+  const { folder } = ready;
+  const content = "views" in ready ? ready.views[ready.view] : ready;
+  // Never so, because the app has checked it.
+  if (!content) return { banner: <Spacer /> };
+  const { actions } = content;
   const DAY = 24 * 60 * 60 * 1000;
 
   function pickColor(colors: Colors, isIsland: boolean) {
@@ -62,9 +67,15 @@ export function Layout(
 
   /** What the app gets when the button is tapped. This way it needn't remember anything itself. */
   function getTarget(id: string) {
-    const { call, content: next, stayFor } = content.actions?.[id] ?? {};
-    const shown = next && Object.assign({}, next, { folder: content.folder });
-    return JSON.stringify({ id, call, content: shown, stayFor });
+    const { call, content: next, view, stayFor } = actions?.[id] ?? {};
+    // All views go along, so the next one's buttons can switch back.
+    const shown = view !== undefined && "views" in ready ? { view, views: ready.views } : next;
+    return JSON.stringify({
+      id,
+      call,
+      content: shown && Object.assign({}, shown, { folder }),
+      stayFor,
+    });
   }
 
   function draw(piece: Piece, isIsland: boolean): ReactElement {
@@ -78,7 +89,7 @@ export function Layout(
       const around = { padding: space, opacity: alpha, fill, background: piece.background };
       return (
         <Image
-          uiImage={`${content.folder}${image}`}
+          uiImage={`${folder}${image}`}
           modifiers={[
             resizable(),
             aspectRatio({ contentMode: "fill" }),
@@ -161,17 +172,22 @@ export function Layout(
     }
 
     if ("button" in piece) {
-      const { button, id, look = "tinted", color } = piece;
+      const { button, id, opens, look = "tinted", color } = piece;
       const styles = { plain: "plain", tinted: "bordered", filled: "borderedProminent" } as const;
+      const modifiers = [
+        buttonStyle(styles[look]),
+        ...(color ? [tint(pickColor(color, isIsland))] : []),
+        ...box,
+      ];
+      if (opens !== undefined) {
+        return (
+          <Link destination={opens} modifiers={modifiers}>
+            {draw(button, isIsland)}
+          </Link>
+        );
+      }
       return (
-        <Button
-          target={getTarget(id)}
-          modifiers={[
-            buttonStyle(styles[look]),
-            ...(color ? [tint(pickColor(color, isIsland))] : []),
-            ...box,
-          ]}
-        >
+        <Button target={getTarget(id)} modifiers={modifiers}>
           {draw(button, isIsland)}
         </Button>
       );

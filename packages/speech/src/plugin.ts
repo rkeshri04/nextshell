@@ -55,9 +55,12 @@ export function createSpeech(engine: Engine, store: Store) {
         return { session: next.id };
       },
       async setMuted(args) {
-        const isMuted = (args as { isMuted?: unknown } | undefined)?.isMuted;
+        const { isMuted, keepMicrophone = false } = (args ?? {}) as Record<string, unknown>;
         if (typeof isMuted !== "boolean") throw new Error("setMuted() needs isMuted");
-        await getRunning().setMuted(isMuted);
+        if (typeof keepMicrophone !== "boolean") {
+          throw new Error("keepMicrophone has to be true or false");
+        }
+        await getRunning().setMuted(isMuted, keepMicrophone);
       },
       async setLanguage(args) {
         const language = getLanguage(args);

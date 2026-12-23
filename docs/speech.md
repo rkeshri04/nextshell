@@ -13,7 +13,7 @@ that it is running. [The Dynamic Island plugin](live-activity.md#buttons) can do
 ## Add it to the app
 
 Build the packages with `pnpm packages`, as in [the guide for existing apps](existing-app.md), and install
-`nextshell-speech-0.4.0.tgz` and `expo-file-system` in the app. Then say why it listens, in `app.config.ts`:
+`nextshell-speech-0.5.0.tgz` and `expo-file-system` in the app. Then say why it listens, in `app.config.ts`:
 
 ```ts
 plugins: [
@@ -48,15 +48,15 @@ const speech = usePlugin<SpeechPlugin>("speech"); // null in a browser
 const { session } = await speech.call("start", { language: "en-US" });
 ```
 
-| Method        | Argument       | What it does                                                             |
-| ------------- | -------------- | ------------------------------------------------------------------------ |
-| `isSupported` | `{ language }` | Answers `{ isSupported, needsDownload }`                                 |
-| `download`    | `{ language }` | Downloads a language. Answers at once, and `download` events follow      |
-| `start`       | `{ language }` | Starts a session and answers `{ session }`, its ID. Only one can run     |
-| `setMuted`    | `{ isMuted }`  | Lets go of the microphone within the session, or listens again           |
-| `setLanguage` | `{ language }` | Changes the language. About a second may not be heard                    |
-| `stop`        |                | Lets go of the microphone, and answers once the last words are in        |
-| `getSession`  |                | The running session, or `null`: ID, language, muted, seconds and problem |
+| Method        | Argument                       | What it does                                                                                      |
+| ------------- | ------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `isSupported` | `{ language }`                 | Answers `{ isSupported, needsDownload }`                                                          |
+| `download`    | `{ language }`                 | Downloads a language. Answers at once, and `download` events follow                               |
+| `start`       | `{ language }`                 | Starts a session and answers `{ session }`, its ID. Only one can run                              |
+| `setMuted`    | `{ isMuted, keepMicrophone? }` | Lets go of the microphone within the session, or listens again. [See below](#muting-while-locked) |
+| `setLanguage` | `{ language }`                 | Changes the language. About a second may not be heard                                             |
+| `stop`        |                                | Lets go of the microphone, and answers once the last words are in                                 |
+| `getSession`  |                                | The running session, or `null`: ID, language, muted, seconds and problem                          |
 
 | Event      | Data                                                    | Kept until handled |
 | ---------- | ------------------------------------------------------- | ------------------ |
@@ -107,6 +107,12 @@ document.addEventListener("visibilitychange", async () => {
   if (!document.hidden) setSession(await speech.call("getSession"));
 });
 ```
+
+### Muting while locked
+
+Without the microphone, iOS soon suspends the app, and may refuse the microphone when a button on the Lock Screen
+turns it on again. With `keepMicrophone: true` the app stays awake: it keeps the microphone but replaces what it
+hears with silence, before anything is written down. iOS goes on showing its microphone dot.
 
 ### Signing out
 

@@ -646,6 +646,19 @@ cover these.
 
 **Known gap in the demo:** muting a recording doesn't change its activity, which still says "Recording" and counts on.
 
+### Views, and buttons that open the app
+
+Added in 0.5.0, for a site whose Mute has to work from the Lock Screen.
+
+- **Views travel in the activity**, and the layout hands all of them back in a button's `target`. So nothing has to be
+  remembered in the app, as with actions.
+- **A button that opens a page is a link**, because iOS runs a Live Activity's buttons without opening the app. The link
+  names the activity and the button. An activity only has an ID once it has started, so `start` updates it once more.
+- **Speech can be muted without letting go of the microphone.** The analyzer gets silence, not nothing, because it
+  counts time by the audio it is given.
+
+**Not tested on the iPhone:** any of this.
+
 ## Scrolling
 
 `decelerationRate="normal"` must be set on the webview. When it is missing, the native default is 0,

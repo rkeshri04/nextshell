@@ -15,7 +15,8 @@ declare class SpeechModule extends NativeModule<Events> {
   getSupport(language: string): Promise<"installed" | "downloadable" | "unsupported">;
   download(language: string): Promise<void>;
   /** Returns when it started to listen. */
-  start(run: number, language: string): Promise<number>;
+  start(run: number, language: string, isMuted: boolean): Promise<number>;
+  setMuted(run: number, isMuted: boolean): Promise<void>;
   stop(run: number): Promise<void>;
   cancel(run: number): Promise<void>;
   release(): Promise<void>;
@@ -44,7 +45,7 @@ export const nativeEngine: Engine = {
       subscription.remove();
     }
   },
-  async start(language, listener) {
+  async start(language, listener, isMuted) {
     const native = getModule();
     const run = ++runs;
     const subscriptions = [
@@ -57,9 +58,10 @@ export const nativeEngine: Engine = {
         for (const subscription of subscriptions) subscription.remove();
       });
     try {
-      const startedAt = await native.start(run, language);
+      const startedAt = await native.start(run, language, isMuted);
       return {
         startedAt,
+        setMuted: (next) => native.setMuted(run, next),
         stop: () => end(native.stop(run)),
         cancel: () => end(native.cancel(run)),
       };

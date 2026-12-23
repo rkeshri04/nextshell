@@ -1,4 +1,4 @@
-import type { Engine, EngineRun } from "./engine";
+import type { Engine, EngineListener, EngineRun } from "./engine";
 import type { FinalText, PartialText, SpeechGap, SpeechProblem, SpeechSession } from "./web";
 
 /** Before trying again after an error. */
@@ -20,11 +20,13 @@ export function createSession(engine: Engine, firstLanguage: string, output: Out
   const id = `${startedAt}-${Math.random().toString(36).slice(2, 8)}`;
   let language = firstLanguage;
   let isMuted = false;
+  /** Muted, but still holding the microphone, so iOS keeps the app running. */
+  let keepsMicrophone = false;
   let isOver = false;
   let isCancelled = false;
   let count = 0;
 
-  let run: (EngineRun & { language: string; hasEnded: boolean }) | undefined;
+  let run: (EngineRun & { language: string; isMuted: boolean; hasEnded: boolean }) | undefined;
   /** Since when nothing is heard, although it should be. */
   let lost: { at: number; reason: SpeechGap["reason"] } | undefined;
   let problem: SpeechProblem | null = null;
@@ -32,6 +34,8 @@ export function createSession(engine: Engine, firstLanguage: string, output: Out
   let isBlocked = false;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let settled: Promise<void> = Promise.resolve();
+
+  const needsMicrophone = () => !isOver && (!isMuted || keepsMicrophone);
 
   const seconds = (time: number) => Math.max(0, (time - startedAt) / 1000);
 
@@ -42,10 +46,13 @@ export function createSession(engine: Engine, firstLanguage: string, output: Out
   }
 
   function lose(reason: SpeechProblem) {
-    if (isOver || isMuted) return;
-    lost ??= { at: Date.now(), reason };
-    // Trying again during a call fails, but the call is still the reason.
-    setProblem(lost.reason === "language" ? reason : lost.reason);
+    if (!needsMicrophone()) return;
+    // While muted nothing is missing, but the microphone has to come back all the same.
+    if (!isMuted) {
+      lost ??= { at: Date.now(), reason };
+      // Trying again during a call fails, but the call is still the reason.
+      setProblem(lost.reason === "language" ? reason : lost.reason);
+    }
     // After a call, the engine says when. A device change can be handled right away.
     isBlocked = reason !== "device";
     clearTimeout(retry);
@@ -69,8 +76,8 @@ export function createSession(engine: Engine, firstLanguage: string, output: Out
   }
 
   async function listen() {
-    const current = { language, hasEnded: false };
-    const started = await engine.start(language, {
+    const current = { language, isMuted, hasEnded: false };
+    const listener: EngineListener = {
       onText({ text, start, end, isFinal }) {
         const trimmed = text.trim();
         if (isCancelled || !trimmed) return;
@@ -93,7 +100,8 @@ export function createSession(engine: Engine, firstLanguage: string, output: Out
         lose(reason);
         settle();
       },
-    });
+    };
+    const started = await engine.start(language, listener, isMuted);
     run = Object.assign(current, started);
     // Signed out in the meantime.
     if (isCancelled) return cancel();
@@ -101,14 +109,19 @@ export function createSession(engine: Engine, firstLanguage: string, output: Out
   }
 
   async function step() {
-    const isWanted = () => !isOver && !isMuted;
-    if (run && (run.hasEnded || !isWanted() || run.language !== language)) {
+    if (run && (run.hasEnded || !needsMicrophone() || run.language !== language)) {
       const last = run;
-      if (isWanted() && !last.hasEnded) lost ??= { at: Date.now(), reason: "language" };
+      if (needsMicrophone() && !isMuted && !last.hasEnded) {
+        lost ??= { at: Date.now(), reason: "language" };
+      }
       run = undefined;
       await last.stop().catch(() => {});
     }
-    if (!isWanted()) return engine.release().catch(() => {});
+    if (!needsMicrophone()) return engine.release().catch(() => {});
+    if (run && run.isMuted !== isMuted) {
+      run.isMuted = isMuted;
+      await run.setMuted(isMuted).catch(() => {});
+    }
     if (run || isBlocked) return;
     try {
       await listen();
@@ -146,8 +159,9 @@ export function createSession(engine: Engine, firstLanguage: string, output: Out
       settled = first.catch(() => {});
       return first;
     },
-    setMuted(next: boolean) {
+    setMuted(next: boolean, keepMicrophone = false) {
       isMuted = next;
+      keepsMicrophone = next && keepMicrophone;
       if (isMuted) endGap(Date.now());
       return unblock();
     },

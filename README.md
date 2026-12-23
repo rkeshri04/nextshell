@@ -30,7 +30,7 @@ Your pages stay web pages. The app adds real screens that slide in and swipe bac
 - **Plugins** add native features that your site can use.
 
 > [!IMPORTANT]
-> This is version 0.4, for App Router sites. It's tested on an iPhone 14 Pro. The Android code has never been
+> This is version 0.5, for App Router sites. It's tested on an iPhone 14 Pro. The Android code has never been
 > built or run. The packages aren't on npm yet, so you install them from this repository.
 
 <!-- Video: the same site in Safari and in the app, side by side. -->

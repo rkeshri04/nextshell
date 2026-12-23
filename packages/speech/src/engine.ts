@@ -12,6 +12,8 @@ export type EngineListener = {
 export type EngineRun = {
   /** When it started to listen, in milliseconds since 1970. */
   startedAt: number;
+  /** Replaces what the microphone hears with silence, without letting go of it. */
+  setMuted(isMuted: boolean): Promise<void>;
   /** Stops listening at once, and resolves after the last words. */
   stop(): Promise<void>;
   /** Stops at once and drops what isn't transcribed yet. */
@@ -23,7 +25,7 @@ export type Engine = {
   getSupport(language: string): Promise<"installed" | "downloadable" | "unsupported">;
   download(language: string, onProgress: (progress: number) => void): Promise<void>;
   /** Asks for permission first, if needed. Only one run at a time. */
-  start(language: string, listener: EngineListener): Promise<EngineRun>;
+  start(language: string, listener: EngineListener, isMuted: boolean): Promise<EngineRun>;
   /** Lets other apps use the audio again. Between two runs it stays reserved. */
   release(): Promise<void>;
   /** Calls back when starting again may work, such as after a call. */

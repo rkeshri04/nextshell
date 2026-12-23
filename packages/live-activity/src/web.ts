@@ -66,10 +66,14 @@ export type Piece =
       shape?: "bar" | "circle";
       color?: Colors;
     })
-  /** Sends a `press` event with this `id`, and runs the action with this `id` first. */
+  /**
+   * Sends a `press` event with this `id`, and runs the action with this `id` first. With `opens`, it opens
+   * the app on that page instead of running an action.
+   */
   | (Box & {
       button: Piece;
       id: string;
+      opens?: string;
       look?: "plain" | "tinted" | "filled";
       color?: Colors;
     })
@@ -87,6 +91,8 @@ export type ButtonAction = {
   call?: { plugin: string; method: string; args?: unknown };
   /** What the activity shows next. */
   content?: LiveActivityContent;
+  /** Or one of the activity's own views, by name. Unlike `content`, views can lead back to each other. */
+  view?: string;
   /** Ends the activity, as in `end()`. */
   stayFor?: number;
 };
@@ -108,6 +114,12 @@ export type LiveActivityContent = {
   actions?: Record<string, ButtonAction>;
 };
 
+/** Several contents by name, of which `view` shows. Buttons can switch between them without the page. */
+export type LiveActivityViews = {
+  view: string;
+  views: Record<string, LiveActivityContent>;
+};
+
 /** For `usePlugin<LiveActivityPlugin>("live-activity")`. */
 export type LiveActivityPlugin = {
   methods: {
@@ -115,9 +127,11 @@ export type LiveActivityPlugin = {
      * Fails if the user has turned Live Activities off for the app. `path` is the page a tap opens.
      * Without it, a tap only opens the app.
      */
-    start(args: { content: LiveActivityContent; path?: string }): { id: string };
+    start(args: { content: LiveActivityContent | LiveActivityViews; path?: string }): {
+      id: string;
+    };
     /** Replaces everything it shows. Fails if the activity has ended. */
-    update(args: { id: string; content: LiveActivityContent }): void;
+    update(args: { id: string; content: LiveActivityContent | LiveActivityViews }): void;
     /**
      * Takes it away. With `stayFor`, it stays on the Lock Screen for that many seconds, at most 4 hours,
      * and shows `content` there.

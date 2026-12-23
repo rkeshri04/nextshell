@@ -1,5 +1,12 @@
 import { callPlugin, definePlugin } from "@nextshell/native";
-import { checkContent, checkSize, checkStay, type ReadyContent, type Target } from "./content";
+import {
+  addLinks,
+  checkContent,
+  checkSize,
+  checkStay,
+  type ReadyContent,
+  type Target,
+} from "./content";
 import { createImages, type ImageFiles } from "./images";
 import type { LiveActivityPlugin } from "./web";
 
@@ -13,6 +20,9 @@ export type Activity = {
   end(until?: Date, content?: ReadyContent): Promise<void>;
 };
 
+/** As long as a real ID, which only exists once the activity has started. */
+const NO_ID = "0".repeat(36);
+
 /** What the phone has to do, so the rest can be tested without one. */
 export type Activities = {
   start(content: ReadyContent, url?: string): Activity;
@@ -20,6 +30,8 @@ export type Activities = {
   getAll(): Activity[];
   /** `target` is what the layout has put in the button. */
   onPress(listener: (activity: string, target: string, at: number) => void): void;
+  /** Calls back when a button has opened the app through the link from `getButtonUrl`. */
+  onOpen(listener: (activity: string, button: string, at: number) => void): void;
 };
 
 type Args = Record<string, unknown>;
@@ -33,11 +45,15 @@ function getId({ id }: Args) {
   return id;
 }
 
-/** `getPageUrl` turns a page's path into a link that opens it in the app. */
+/**
+ * `getPageUrl` turns a page's path into a link that opens it in the app. `getButtonUrl` also says which button
+ * it was.
+ */
 export function createLiveActivity(
   activities: Activities,
   files: ImageFiles,
   getPageUrl: (path: string) => string,
+  getButtonUrl: (path: string, activity: string, button: string) => string,
 ) {
   const images = createImages(files);
   /** Goes up on sign-out. What was begun before it belongs to the account that has left. */
@@ -55,9 +71,12 @@ export function createLiveActivity(
     const before = signOuts;
     const content = await images.prepare(checkContent(value));
     if (signOuts !== before) throw new Error("Signed out");
-    checkSize(content);
+    checkSize(link(content, NO_ID));
     return content;
   }
+
+  const link = (content: ReadyContent, id: string) =>
+    addLinks(content, (path, button) => getButtonUrl(path, id, button));
 
   async function show(id: string, content: ReadyContent) {
     // Anything older that still waits for its images is out of date.
@@ -81,14 +100,20 @@ export function createLiveActivity(
           throw new Error("path has to be a string");
         }
         const url = path === undefined ? undefined : getPageUrl(path);
-        return { id: activities.start(await prepare(content), url).getId() };
+        const ready = await prepare(content);
+        const activity = activities.start(link(ready, NO_ID), url);
+        const id = activity.getId();
+        const linked = link(ready, id);
+        // Only a started activity has an ID for its links.
+        if (linked !== ready) await activity.update(linked);
+        return { id };
       },
       async update(args) {
         const id = getId(getArgs(args));
         const update = ++updates;
         newest.set(id, update);
         try {
-          const content = await prepare(getArgs(args).content);
+          const content = link(await prepare(getArgs(args).content), id);
           if (newest.get(id) === update) await show(id, content);
         } finally {
           if (newest.get(id) === update) newest.delete(id);
@@ -101,7 +126,7 @@ export function createLiveActivity(
         await end(
           id,
           stayFor as number,
-          content === undefined ? undefined : await prepare(content),
+          content === undefined ? undefined : link(await prepare(content), id),
         );
       },
       getActive: () => ({ ids: activities.getAll().map((activity) => activity.getId()) }),
@@ -150,6 +175,10 @@ export function createLiveActivity(
     press(activity, target, at).catch((error) =>
       console.warn("Couldn't handle a tap in a Live Activity", error),
     );
+  });
+  activities.onOpen((activity, button, at) => {
+    // Any app can open such a link.
+    if (find(activity)) plugin.emit("press", { activity, button, at }, { keep: true });
   });
   // Left over from before the app was closed.
   if (activities.getAll().length === 0) images.clear();

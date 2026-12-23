@@ -1,4 +1,4 @@
-import type { ButtonAction, LiveActivityContent, Piece } from "./web";
+import type { ButtonAction, LiveActivityContent, LiveActivityViews, Piece } from "./web";
 
 /**
  * iOS allows 4096 bytes for everything about an activity. The rest is for what `expo-widgets` adds
@@ -9,9 +9,12 @@ export const MAX_BYTES = 3900;
 const MAX_STAY = 4 * 60 * 60;
 
 /** Content whose images are names of files in `folder`, which would take up more in each of them. */
-export type ReadyContent = LiveActivityContent & { folder?: string };
+export type ReadyContent = (LiveActivityContent | LiveActivityViews) & { folder?: string };
 /** What the layout puts in a button, as JSON, and the app gets back when it is tapped. */
-export type Target = ButtonAction & { id: string };
+export type Target = Omit<ButtonAction, "content" | "view"> & {
+  id: string;
+  content?: ReadyContent;
+};
 
 const COLOR_NAMES =
   "primary secondary white black gray red orange yellow green mint teal cyan blue indigo purple pink brown clear";
@@ -37,6 +40,11 @@ const name: Check = (value, at) => {
 const address: Check = (value, at) => {
   if (typeof value !== "string" || !/^https?:\/\/\S+$/i.test(value)) {
     fail(at, "has to be a full address, like https://shop.example/logo.png");
+  }
+};
+const pagePath: Check = (value, at) => {
+  if (typeof value !== "string" || !value.startsWith("/")) {
+    fail(at, "has to be a page's path, like /orders/7");
   }
 };
 const boolean: Check = (value, at) => {
@@ -126,7 +134,7 @@ const KINDS: Record<string, { required: Fields; optional: Fields }> = {
   progress: { required: { progress }, optional: { ...box, shape: oneOf("bar", "circle"), color } },
   button: {
     required: { button: (value, at) => piece(value, at), id: name },
-    optional: { ...box, look: oneOf("plain", "tinted", "filled"), color },
+    optional: { ...box, opens: pagePath, look: oneOf("plain", "tinted", "filled"), color },
   },
   row: {
     required: { row: pieces },
@@ -156,32 +164,60 @@ const expanded: Check = (value, at) =>
 export const checkStay = between(0, MAX_STAY);
 
 const call: Check = (value, at) => object(value, at, { plugin: name, method: name });
-const actions: Check = (value, at) => {
-  if (!isObject(value)) fail(at, "has to be an object");
-  for (const [id, action] of Object.entries(value)) {
-    object(action, `${at}.${id}`, {}, { call, content, stayFor: checkStay });
-  }
-};
+/** `views` are the names a button can switch to. */
+const actions =
+  (views: string[]): Check =>
+  (value, at) => {
+    if (!isObject(value)) fail(at, "has to be an object");
+    const view: Check =
+      views.length > 0
+        ? oneOf(...views)
+        : (_value, place) => fail(place, "needs content with views");
+    for (const [id, action] of Object.entries(value)) {
+      object(action, `${at}.${id}`, {}, { call, content, view, stayFor: checkStay });
+      const { content: next, view: other } = action as ButtonAction;
+      if (next && other !== undefined) fail(`${at}.${id}`, "can't have both content and view");
+    }
+  };
 
-const content: Check = (value, at) => {
-  object(
-    value,
-    at,
-    { lockScreen: piece },
-    {
-      background: color,
-      compactLeading: piece,
-      compactTrailing: piece,
-      minimal: piece,
-      expanded,
-      actions,
-    },
-  );
-  const checked = value as LiveActivityContent;
-  const ids = new Set(getPieces(checked).map((part) => ("button" in part ? part.id : undefined)));
-  for (const id of Object.keys(checked.actions ?? {})) {
-    if (!ids.has(id)) fail(`${at}.actions.${id}`, "has no button with this id");
-  }
+const content: Check = (value, at) => contentWith([])(value, at);
+
+const contentWith =
+  (views: string[]): Check =>
+  (value, at) => {
+    object(
+      value,
+      at,
+      { lockScreen: piece },
+      {
+        background: color,
+        compactLeading: piece,
+        compactTrailing: piece,
+        minimal: piece,
+        expanded,
+        actions: actions(views),
+      },
+    );
+    const checked = value as LiveActivityContent;
+    const buttons = getPieces(checked).filter((part) => "button" in part);
+    for (const id of Object.keys(checked.actions ?? {})) {
+      const own = buttons.filter((button) => button.id === id);
+      if (own.length === 0) fail(`${at}.actions.${id}`, "has no button with this id");
+      if (own.some(({ opens }) => opens !== undefined)) {
+        fail(`${at}.actions.${id}`, "never runs, because its button opens a page");
+      }
+    }
+  };
+
+const viewed: Check = (value, at) => {
+  object(value, at, {
+    view: name,
+    views: (views, place) => isObject(views) || fail(place, "has to be an object"),
+  });
+  const { view, views } = value as { view: string; views: Record<string, unknown> };
+  const names = Object.keys(views);
+  oneOf(...names)(view, `${at}.view`);
+  for (const key of names) contentWith(names)(views[key], `${at}.views.${key}`);
 };
 
 /** A piece and all those inside it, without plain strings. */
@@ -208,19 +244,38 @@ function getPieces({ expanded: held = {}, ...places }: LiveActivityContent) {
 }
 
 /** Also those that a button shows next. */
-export function getImages(from: LiveActivityContent): Extract<Piece, { image: string }>[] {
+function getAllPieces(from: LiveActivityContent | LiveActivityViews): Exclude<Piece, string>[] {
+  if ("views" in from) return Object.values(from.views).flatMap(getAllPieces);
   return [
-    ...getPieces(from).filter((part) => "image" in part),
+    ...getPieces(from),
     ...Object.values(from.actions ?? {}).flatMap((next) =>
-      next.content ? getImages(next.content) : [],
+      next.content ? getAllPieces(next.content) : [],
     ),
   ];
 }
 
+export const getImages = (from: LiveActivityContent | LiveActivityViews) =>
+  getAllPieces(from).filter((part) => "image" in part);
+
+/**
+ * A copy whose buttons that open a page have the whole link instead of its path. Without any, the content
+ * itself.
+ */
+export function addLinks(from: ReadyContent, getLink: (path: string, button: string) => string) {
+  const hasLink = (part: Exclude<Piece, string>) => "button" in part && part.opens !== undefined;
+  if (!getAllPieces(from).some(hasLink)) return from;
+  const copy: ReadyContent = JSON.parse(JSON.stringify(from));
+  for (const part of getAllPieces(copy)) {
+    if ("button" in part && part.opens !== undefined) part.opens = getLink(part.opens, part.id);
+  }
+  return copy;
+}
+
 /** Content comes from a website, and a mistake in it would otherwise only show as an empty island. */
-export function checkContent(value: unknown): LiveActivityContent {
-  content(value, "content");
-  return value as LiveActivityContent;
+export function checkContent(value: unknown): LiveActivityContent | LiveActivityViews {
+  const check = isObject(value) && "views" in value ? viewed : content;
+  check(value, "content");
+  return value as LiveActivityContent | LiveActivityViews;
 }
 
 /** `expo-widgets` puts the content's JSON in a string, so its quotes and slashes take up more. */

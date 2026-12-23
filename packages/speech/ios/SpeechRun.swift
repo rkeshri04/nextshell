@@ -1,5 +1,6 @@
 import AVFoundation
 import Speech
+import os
 
 /// Listens to the microphone in one language, until it is stopped or loses the microphone.
 @available(iOS 26.0, *)
@@ -12,6 +13,8 @@ final class SpeechRun {
   private var input: AsyncStream<AnalyzerInput>.Continuation?
   private var results: Task<Void, Never>?
   private var observers: [NSObjectProtocol] = []
+  /// Read on the audio thread.
+  private let isMuted = OSAllocatedUnfairLock(initialState: false)
   private var isListening = false
   private var isCancelled = false
 
@@ -43,6 +46,12 @@ final class SpeechRun {
       await cancel()
       throw error
     }
+  }
+
+  /// Silence instead of nothing: the analyzer counts time by the audio it gets, and iOS only keeps an app
+  /// running that uses the microphone.
+  func setMuted(_ next: Bool) {
+    isMuted.withLock { $0 = next }
   }
 
   /// Lets go of the microphone at once, and returns after the last words have been sent.
@@ -96,7 +105,7 @@ final class SpeechRun {
       throw SpeechError("The microphone is busy")
     }
     let send = self.send
-    Self.tap(engine.inputNode, from: micFormat, to: format, input: input) { level in
+    Self.tap(engine.inputNode, from: micFormat, to: format, input: input, isMuted: isMuted) { level in
       DispatchQueue.main.async { send("level", ["level": level]) }
     }
     isListening = true
@@ -108,14 +117,23 @@ final class SpeechRun {
   /// Not on the main actor, because the block runs on the audio thread.
   private nonisolated static func tap(
     _ node: AVAudioInputNode, from micFormat: AVAudioFormat, to format: AVAudioFormat,
-    input: AsyncStream<AnalyzerInput>.Continuation, onLevel: @escaping (Float) -> Void
+    input: AsyncStream<AnalyzerInput>.Continuation, isMuted: OSAllocatedUnfairLock<Bool>,
+    onLevel: @escaping (Float) -> Void
   ) {
     let converter = BufferConverter()
     node.installTap(onBus: 0, bufferSize: 4096, format: micFormat) { buffer, _ in
-      onLevel(level(of: buffer))
+      let isSilent = isMuted.withLock { $0 }
+      onLevel(isSilent ? 0 : level(of: buffer))
       if let converted = converter.convert(buffer, to: format) {
+        if isSilent { silence(converted) }
         input.yield(AnalyzerInput(buffer: converted))
       }
+    }
+  }
+
+  private nonisolated static func silence(_ buffer: AVAudioPCMBuffer) {
+    for channel in UnsafeMutableAudioBufferListPointer(buffer.mutableAudioBufferList) {
+      if let data = channel.mData { memset(data, 0, Int(channel.mDataByteSize)) }
     }
   }
 

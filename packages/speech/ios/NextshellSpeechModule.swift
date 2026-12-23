@@ -38,9 +38,13 @@ public class NextshellSpeechModule: Module, @unchecked Sendable {
       }
     }
 
-    AsyncFunction("start") { (id: Int, language: String) -> Double in
+    AsyncFunction("start") { (id: Int, language: String, isMuted: Bool) -> Double in
       guard #available(iOS 26.0, *) else { throw SpeechError("Speech needs iOS 26") }
-      return try await self.start(id, language)
+      return try await self.start(id, language, isMuted)
+    }
+
+    AsyncFunction("setMuted") { (id: Int, isMuted: Bool) in
+      if #available(iOS 26.0, *) { await self.run(id)?.setMuted(isMuted) }
     }
 
     AsyncFunction("stop") { (id: Int) in
@@ -60,7 +64,7 @@ public class NextshellSpeechModule: Module, @unchecked Sendable {
   }
 
   @available(iOS 26.0, *)
-  @MainActor private func start(_ id: Int, _ language: String) async throws -> Double {
+  @MainActor private func start(_ id: Int, _ language: String, _ isMuted: Bool) async throws -> Double {
     guard await AVAudioApplication.requestRecordPermission() else {
       throw SpeechError("The microphone isn't allowed. Turn it on in Settings")
     }
@@ -68,6 +72,7 @@ public class NextshellSpeechModule: Module, @unchecked Sendable {
       if name == "ended" { self?.stayAwake() }
       self?.sendEvent(name, data.merging(["run": id]) { $1 })
     }
+    run.setMuted(isMuted)
     current = run
     let startedAt = try await run.start(language: language)
     endStayAwake()

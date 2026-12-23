@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name = 'NextshellSpeech'
-  s.version = '0.4.0'
+  s.version = '0.5.0'
   s.summary = 'SpeechAnalyzer for @nextshell/speech'
   s.author = 'nextshell'
   s.homepage = 'https://github.com/rkeshri04/nextshell'

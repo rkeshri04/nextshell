@@ -37,6 +37,7 @@ function createStore(pieces: Piece[] = []) {
 type FakeRun = {
   language: string;
   isListening: boolean;
+  isMuted: boolean;
   /** Said when the run is stopped, like the words the engine was still working on. */
   lastWords?: string;
   say(text: string, isFinal?: boolean): void;
@@ -52,11 +53,12 @@ function setUp(store = createStore()) {
       language === "xx" ? "unsupported" : language === "de-DE" ? "downloadable" : "installed",
     ),
     download: vi.fn<Engine["download"]>(async () => {}),
-    start: vi.fn<Engine["start"]>(async (language, listener) => {
+    start: vi.fn<Engine["start"]>(async (language, listener, isMuted) => {
       expect(runs.some(({ isListening }) => isListening)).toBe(false);
       const run: FakeRun = {
         language,
         isListening: true,
+        isMuted,
         say: (text, isFinal = true) =>
           listener.onText({ text, isFinal, start: Date.now() - 1000, end: Date.now() }),
         end(reason) {
@@ -68,6 +70,9 @@ function setUp(store = createStore()) {
       runs.push(run);
       return {
         startedAt: Date.now(),
+        async setMuted(next) {
+          run.isMuted = next;
+        },
         async stop() {
           run.isListening = false;
           if (run.lastWords) run.say(run.lastWords);
@@ -227,8 +232,8 @@ test("an engine that keeps failing is started again, with a pause", async () => 
 test("an engine that ends while it is still starting is started again", async () => {
   const { start, runs, engine } = setUp();
   const real = engine.start.getMockImplementation() as Engine["start"];
-  engine.start.mockImplementationOnce(async (language, listener) => {
-    const started = await real(language, listener);
+  engine.start.mockImplementationOnce(async (language, listener, isMuted) => {
+    const started = await real(language, listener, isMuted);
     runs[0]?.end("device");
     return started;
   });

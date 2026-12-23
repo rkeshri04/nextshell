@@ -4,9 +4,10 @@ import {
   type LiveActivity,
   type LiveActivityFactory,
 } from "expo-widgets";
-import { Platform } from "react-native";
+import { Linking, Platform } from "react-native";
 import type { ReadyContent } from "./content";
 import { Layout } from "./layout";
+import { readButtonUrl } from "./links";
 import type { Activities, Activity } from "./plugin";
 
 // Also hands the layout to the widget extension, so this has to run each time the app starts.
@@ -30,5 +31,14 @@ export const nativeActivities: Activities = {
     addUserInteractionListener(({ source, target, timestamp }) =>
       listener(source, target, timestamp),
     );
+  },
+  onOpen(listener) {
+    if (!factory) return;
+    const follow = (url?: string | null) => {
+      const pressed = url && readButtonUrl(url);
+      if (pressed) listener(pressed.activity, pressed.button, Date.now());
+    };
+    Linking.getInitialURL().then(follow, () => {});
+    Linking.addEventListener("url", ({ url }) => follow(url));
   },
 };

@@ -1,6 +1,6 @@
 # Known limits
 
-These apply to version 0.4.
+These apply to version 0.5.
 
 ## Not tested
 
@@ -60,6 +60,7 @@ These apply to version 0.4.
 - Only on iPhones with iOS 26, and only in the languages Apple offers there.
 - After a call with the phone locked, iOS can refuse the microphone until the app is opened.
 - Changing the microphone or the language misses about a second.
+- Muting with `keepMicrophone` hasn't been tried on an iPhone. iOS shows its microphone dot meanwhile.
 - iOS limits how many languages one app can have. Past that, a download fails with iOS's message.
 - [What hasn't been tested](decisions.md#speech-plugin), such as a full hour.
 
@@ -68,6 +69,7 @@ These apply to version 0.4.
 - Only on iPhones. Without an island, they only show it on the Lock Screen.
 - Designs are made of [native pieces](live-activity.md#pieces), not HTML, and fit in about 3.9 KB.
 - Buttons need iOS 17.
+- Views and buttons that open a page haven't been tried on an iPhone.
 - iOS ends an activity after 8 hours, and only lets the app start one while it is open.
 - A tap on a button that has to start the app first is probably lost.
 - An activity outlives a closed app, so its timer can go on for something that has stopped.

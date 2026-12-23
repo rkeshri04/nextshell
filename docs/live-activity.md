@@ -14,7 +14,7 @@ Build the packages with `pnpm packages`, as in [the guide for existing apps](exi
 
 ```sh
 npx expo install expo-widgets @expo/ui expo-file-system
-npm install ../nextshell/dist/nextshell-live-activity-0.4.0.tgz
+npm install ../nextshell/dist/nextshell-live-activity-0.5.0.tgz
 ```
 
 `expo-widgets` adds a second, small program to the app, a widget extension, which draws the activity. Add it to
@@ -97,16 +97,16 @@ message says where, such as `content.lockScreen.row[1].size`.
 
 A string is a piece of text. The others are objects:
 
-| Piece                      | What it shows                                                                      |
-| -------------------------- | ---------------------------------------------------------------------------------- |
-| `{ text }`                 | Text, at most `lines` lines                                                        |
-| `{ symbol }`               | An [SF Symbol](https://developer.apple.com/sf-symbols/)                            |
-| `{ image, width, height }` | [An image from the web](#images)                                                   |
-| `{ timer: { from } }`      | Time since a moment, or with `to` until one. Runs by itself. `pausedAt` stops it   |
-| `{ progress }`             | A bar from 0 to 1, or `{ from, to }` to fill up by itself. `shape: "circle"`       |
-| `{ button, id }`           | [A button](#buttons) around another piece. `look` is `plain`, `tinted` or `filled` |
-| `{ row }`, `{ column }`    | Pieces beside or below each other, with `gap` and `align`                          |
-| `{ spacer: true }`         | Pushes the pieces around it apart                                                  |
+| Piece                      | What it shows                                                                                                                        |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `{ text }`                 | Text, at most `lines` lines                                                                                                          |
+| `{ symbol }`               | An [SF Symbol](https://developer.apple.com/sf-symbols/)                                                                              |
+| `{ image, width, height }` | [An image from the web](#images)                                                                                                     |
+| `{ timer: { from } }`      | Time since a moment, or with `to` until one. Runs by itself. `pausedAt` stops it                                                     |
+| `{ progress }`             | A bar from 0 to 1, or `{ from, to }` to fill up by itself. `shape: "circle"`                                                         |
+| `{ button, id }`           | [A button](#buttons) around another piece. `look` is `plain`, `tinted` or `filled`, and `opens` [a page](#buttons-that-open-the-app) |
+| `{ row }`, `{ column }`    | Pieces beside or below each other, with `gap` and `align`                                                                            |
+| `{ spacer: true }`         | Pushes the pieces around it apart                                                                                                    |
 
 Moments are milliseconds, as in `Date.now()`. Text, symbols and timers take `size`, `weight`, `design` and
 `color`. Every piece but the spacer takes `padding`, `width`, `height`, `fill`, `background`, `radius` and
@@ -134,6 +134,7 @@ the button's `id`:
 | --------- | -------------------------------------------------------------------------------------------------- |
 | `call`    | Calls a method of any [plugin](plugins.md) in the app, with optional `args`                        |
 | `content` | What the activity shows next. It can have buttons and actions of its own                           |
+| `view`    | Or the name of [a view](#switching-back-and-forth) to show next                                    |
 | `stayFor` | Ends the activity. `content` then stays on the Lock Screen for that many seconds. 0 for not at all |
 
 If the call fails, the activity stays as it is. Taps while the call is running are ignored.
@@ -148,6 +149,35 @@ liveActivity.on("press", async ({ activity, button, error }) => {
   if (button === "stop" && !error) await finishRecording();
 });
 ```
+
+### Switching back and forth
+
+`content` in an action is a chain that ends. For a button that can be tapped any number of times while the page is
+asleep, such as Mute, name each state and let the actions switch between them:
+
+```ts
+{
+  view: "live",
+  views: {
+    live: {
+      lockScreen: { row: ["Recording", { button: "Mute", id: "mute" }] },
+      actions: { mute: { call: { plugin: "speech", method: "setMuted", args: { isMuted: true } }, view: "muted" } },
+    },
+    muted: {
+      lockScreen: { row: ["Muted", { button: "Unmute", id: "unmute" }] },
+      actions: { unmute: { call: { plugin: "speech", method: "setMuted", args: { isMuted: false } }, view: "live" } },
+    },
+  },
+}
+```
+
+This goes in place of `content` in `start` and `update`. All views together have to fit [the size](#size).
+
+### Buttons that open the app
+
+`{ button: "Stop", id: "stop", opens: "/recording" }` opens the app on that page, or leaves the page alone if it is
+already showing. The page also gets the `press` event, so it can ask what to do. Such a button has no action.
+iOS only allows this on the Lock Screen and in the island when held. Elsewhere, a tap opens the activity's `path`.
 
 ### Images
 

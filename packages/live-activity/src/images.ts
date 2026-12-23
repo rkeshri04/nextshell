@@ -1,5 +1,5 @@
 import { getImages, type ReadyContent } from "./content";
-import type { LiveActivityContent } from "./web";
+import type { LiveActivityContent, LiveActivityViews } from "./web";
 
 /** What the phone has to do, so the rest can be tested without one. */
 export type ImageFiles = {
@@ -31,7 +31,7 @@ export function createImages({ folder, download, clear }: ImageFiles) {
 
   return {
     /** A copy that shows the downloaded files. */
-    async prepare(content: LiveActivityContent): Promise<ReadyContent> {
+    async prepare(content: LiveActivityContent | LiveActivityViews): Promise<ReadyContent> {
       const copy: ReadyContent = JSON.parse(JSON.stringify(content));
       const images = getImages(copy);
       // Never the site's own, which the widget extension would read from.
