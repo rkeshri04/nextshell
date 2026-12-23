@@ -1,4 +1,4 @@
-import type { WebToNative } from "@nextshell/protocol";
+import type { HeaderAction, WebToNative } from "@nextshell/protocol";
 import { type Href, router, Stack, useFocusEffect } from "expo-router";
 import { type ComponentProps, useCallback, useRef, useState } from "react";
 import { BackHandler, type NativeSyntheticEvent, Platform } from "react-native";
@@ -7,7 +7,9 @@ import { SafeAreaView } from "react-native-screens/experimental";
 import { resolveRoute, type ShellConfig } from "./config";
 import { type PageLocation, WebPage, type WebPageHandle } from "./web-page";
 
-const backIcon: ComponentProps<typeof Stack.Toolbar.Button>["icon"] =
+type ToolbarIcon = ComponentProps<typeof Stack.Toolbar.Button>["icon"];
+
+const backIcon: ToolbarIcon =
   Platform.OS === "ios"
     ? "chevron.backward"
     : require("expo-router/assets/react-navigation/elements/back-icon.png");
@@ -17,6 +19,8 @@ type TabState = PageLocation & {
   startUrl?: string;
   /** Titles by pathname, so going back restores the right one straight away. */
   titles: Record<string, string>;
+  /** Header actions by pathname. */
+  actions: Record<string, HeaderAction[]>;
 };
 
 export function Shell({ config }: { config: ShellConfig }) {
@@ -29,6 +33,7 @@ export function Shell({ config }: { config: ShellConfig }) {
         pathname: path,
         canGoBack: false,
         titles: {},
+        actions: {},
       }),
     ),
   );
@@ -81,8 +86,17 @@ export function Shell({ config }: { config: ShellConfig }) {
   }
 
   function handleMessage(fromIndex: number, message: WebToNative) {
-    if (message.type !== "navigate") return;
-    const { path, title } = message;
+    if (message.type === "navigate") navigate(fromIndex, message.path, message.title);
+    if (message.type === "header") {
+      const { path, title, actions } = message;
+      updateTab(fromIndex, (state) => ({
+        titles: title ? { ...state.titles, [path]: title } : state.titles,
+        actions: { ...state.actions, [path]: actions },
+      }));
+    }
+  }
+
+  function navigate(fromIndex: number, path: string, title?: string) {
     const destination = resolveRoute(config, path);
     switch (destination.type) {
       case "push":
@@ -113,6 +127,17 @@ export function Shell({ config }: { config: ShellConfig }) {
           hidden={!canGoBack}
           onPress={goBack}
         />
+      </Stack.Toolbar>
+      <Stack.Toolbar placement="right">
+        {selected?.actions[selected.pathname]?.map(({ label, icon }) => (
+          <Stack.Toolbar.Button
+            key={label}
+            icon={Platform.OS === "ios" ? (icon as ToolbarIcon) : undefined}
+            onPress={() => pages.current[selectedIndex]?.send({ type: "action", label })}
+          >
+            {label}
+          </Stack.Toolbar.Button>
+        ))}
       </Stack.Toolbar>
       <Tabs.Host
         navStateRequest={selection}

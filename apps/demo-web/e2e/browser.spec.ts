@@ -10,6 +10,7 @@ test("works as an ordinary website", async ({ page }) => {
   await expect(page).toHaveURL("/");
   await page.getByRole("link", { name: "Settings" }).tap();
   await expect(page).toHaveURL("/settings");
+  await expect(page.getByText("A browser")).toBeVisible();
 });
 
 test("inside the app, a tap asks the app and Next.js opens its answer", async ({ browser }) => {
@@ -43,6 +44,20 @@ test("inside the app, a tap asks the app and Next.js opens its answer", async ({
 
   await receive({ type: "push", path: "/orders/1099" });
   await expect(page).toHaveURL("/orders/1099");
+
+  const actions = [{ label: "Next order", icon: "chevron.down" }];
+  await expect
+    .poll(sent)
+    .toContainEqual({ type: "header", path: "/orders/1099", title: "Order 1099", actions });
+  await receive({ type: "action", label: "Next order" });
+  await expect
+    .poll(sent)
+    .toContainEqual({ type: "navigate", path: "/orders/1098", title: "Order 1098" });
+  await expect(page).toHaveURL("/orders/1099");
+
+  await receive({ type: "push", path: "/settings" });
+  await expect(page.getByText("The app")).toBeVisible();
+  await expect.poll(sent).toContainEqual({ type: "header", path: "/orders/1099", actions: [] });
   await context.close();
 });
 

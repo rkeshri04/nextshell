@@ -8,6 +8,12 @@ test("accepts valid messages as objects or JSON", () => {
   expect(parseWebToNative({ type: "navigate", path: "/" })).not.toBeNull();
 });
 
+test("accepts a header with or without a title and icons", () => {
+  const actions = [{ label: "Next" }, { label: "Share", icon: "square.and.arrow.up" }];
+  expect(parseWebToNative({ type: "header", path: "/", title: "Orders", actions })).not.toBeNull();
+  expect(parseWebToNative({ type: "header", path: "/", actions: [] })).not.toBeNull();
+});
+
 test("keeps unknown fields, so newer peers can add them", () => {
   expect(parseWebToNative({ type: "navigate", path: "/", extra: 1 })).not.toBeNull();
 });
@@ -22,6 +28,9 @@ test.each([
   ["protocol-relative URL", { type: "navigate", path: "//evil.example" }],
   ["backslash URL", { type: "navigate", path: "/\\evil.example" }],
   ["javascript URL", { type: "navigate", path: "javascript:alert(1)" }],
+  ["header without actions", { type: "header", path: "/" }],
+  ["header action without a label", { type: "header", path: "/", actions: [{ icon: "gear" }] }],
+  ["empty header action", { type: "header", path: "/", actions: [null] }],
   ["broken JSON", "{"],
   ["null", null],
 ])("rejects %s", (_name, input) => {
@@ -32,6 +41,9 @@ test("validates native messages", () => {
   const push = { type: "push", path: "/orders/1" };
   expect(parseNativeToWeb(push)).toEqual(push);
   expect(parseNativeToWeb({ type: "push", path: "https://evil.example" })).toBeNull();
+  const action = { type: "action", label: "Next" };
+  expect(parseNativeToWeb(action)).toEqual(action);
+  expect(parseNativeToWeb({ type: "action" })).toBeNull();
 });
 
 test("injected scripts can't be broken out of", () => {

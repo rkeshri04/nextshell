@@ -4,15 +4,25 @@ export const PROTOCOL_VERSION = 1;
 /** Appended to the webview's user agent, so pages can detect the shell before first paint. */
 export const USER_AGENT_TOKEN = "NextShell";
 
+export type HeaderAction = {
+  label: string;
+  /** SF Symbol name. iOS only. Android shows the label. */
+  icon?: string;
+};
+
 export type WebToNative =
   /** The page has hydrated and can receive messages. */
   | { type: "ready"; protocol: number }
   /** A link to another page was followed. The app decides how to open it. */
-  | { type: "navigate"; path: string; title?: string };
+  | { type: "navigate"; path: string; title?: string }
+  /** What the native header shows for the page at `path`. Without a title, it keeps the last one. */
+  | { type: "header"; path: string; title?: string; actions: HeaderAction[] };
 
 export type NativeToWeb =
   /** Go to a path with the page's own Next.js router. */
-  { type: "push"; path: string };
+  | { type: "push"; path: string }
+  /** A header action was tapped. */
+  | { type: "action"; label: string };
 
 type Check = (value: unknown) => boolean;
 
@@ -21,6 +31,8 @@ const number: Check = (v) => typeof v === "number" && Number.isFinite(v);
 const optionalString: Check = (v) => v === undefined || string(v);
 /** A same-site path. `//host` and `/\host` are rejected because browsers read them as other origins. */
 const path: Check = (v) => typeof v === "string" && /^\/(?![/\\])/.test(v);
+const headerActions: Check = (v) =>
+  Array.isArray(v) && v.every((action) => string(action?.label) && optionalString(action.icon));
 
 type Schema<M extends { type: string }> = {
   [T in M["type"]]: Record<Exclude<keyof Extract<M, { type: T }>, "type">, Check>;
@@ -29,10 +41,12 @@ type Schema<M extends { type: string }> = {
 const webToNative: Schema<WebToNative> = {
   ready: { protocol: number },
   navigate: { path, title: optionalString },
+  header: { path, title: optionalString, actions: headerActions },
 };
 
 const nativeToWeb: Schema<NativeToWeb> = {
   push: { path },
+  action: { label: string },
 };
 
 function parse(schema: Record<string, Record<string, Check>>, input: unknown) {

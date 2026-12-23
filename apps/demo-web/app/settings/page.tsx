@@ -1,4 +1,6 @@
-import { Link } from "@nextshell/web";
+"use client";
+
+import { Link, useNative } from "@nextshell/web";
 
 const settings = [
   "Notifications",
@@ -18,6 +20,7 @@ const settings = [
 ];
 
 export default function SettingsPage() {
+  const native = useNative();
   return (
     <main>
       <ul className="list">
@@ -35,6 +38,10 @@ export default function SettingsPage() {
           <Link className="row" href="/about">
             About
           </Link>
+        </li>
+        <li className="row">
+          Opened in
+          <span className="muted">{native ? "The app" : "A browser"}</span>
         </li>
       </ul>
     </main>
