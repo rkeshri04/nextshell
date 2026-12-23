@@ -205,7 +205,7 @@ scroll restoring a Playwright test.
 
 ### Startup and appearance
 
-Tried by hand on the iPhone on 23 December 2026, except closing the keyboard without its bar.
+Tried by hand on the iPhone and approved on 23 December 2026, including the keyboard without its bar.
 
 - **The splash screen** stays until the first page is ready or has failed, for at most 5 seconds. After
   that an empty page with a spinner shows. It is plain, without a logo, so the app seems to start with

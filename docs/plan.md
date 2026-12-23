@@ -14,7 +14,7 @@ Test results and the reasons behind decisions are in [decisions.md](decisions.md
 | ----------------- | ----------- |
 | 1. Prove the idea | Done        |
 | 2. Core           | Done        |
-| 3. Feel           | In progress |
+| 3. Feel           | Done        |
 | 4. Release-ready  | Not started |
 
 **Decided on 23 December 2026: every web page opens as a real iOS screen, using a preloaded webview
@@ -119,13 +119,12 @@ Settled while building, with reasons in [decisions.md](decisions.md):
 **Done when:** the demo runs on the iPhone from one config file, with tabs, headers and the About
 screen working, and swiping back from an order feels the same as from About.
 
-## Milestone 3: feel
+## Milestone 3: feel (done)
 
-Built in four groups: reliability, startup and appearance, sheets, haptics. An item is ticked once it
-has been tried by hand on the iPhone.
+**Finished on 23 December 2026.** Every item was tried by hand on the iPhone and approved. The only
+complaint, the bar above the keyboard, was fixed and tried again.
 
-Everything was tried by hand on 23 December 2026. The bar above the keyboard was the only complaint. It
-is now hidden, and that change is waiting to be tried.
+Not tested: Android, iOS killing the spare, and memory use with many pages open.
 
 The demo has a Debug page under Settings that crashes a page or answers with a server error.
 
@@ -137,7 +136,7 @@ The demo has a Debug page under Settings that crashes a page or answers with a s
 - [x] Native error screen with Retry
 - [x] Splash screen until the first page is ready, with a timeout
 - [x] Recovery when the system kills a webview
-- [ ] Safe areas and the keyboard
+- [x] Safe areas and the keyboard
 - [x] A cap on live webviews, since every open page now has one
 
 **Done when:** each item has been tried by hand on the iPhone.
