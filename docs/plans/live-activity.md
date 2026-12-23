@@ -8,10 +8,10 @@ Test results and the reasons behind decisions go in [decisions.md](../decisions.
 
 ## Status
 
-| Phase                                        | Status                       |
-| -------------------------------------------- | ---------------------------- |
-| 1. A plugin that shows what the site designs | Done                         |
-| 2. Buttons while asleep, images and guides   | Not started                  |
+| Phase                                        | Status                             |
+| -------------------------------------------- | ---------------------------------- |
+| 1. A plugin that shows what the site designs | Done                               |
+| 2. Buttons while asleep, images and guides   | Built, but not tried on the iPhone |
 
 ## Decided
 
@@ -59,13 +59,14 @@ locked, a button reaches the page, and a tap opens the right page.
 
 ## Phase 2: buttons while asleep, images and guides
 
-- [ ] A button that calls another plugin's method in the app, such as speech's `stop`, because the page may be
+- [x] A button that calls another plugin's method in the app, such as speech's `stop`, because the page may be
       asleep. It can also say what the activity shows next
-- [ ] Images from the site, which the app downloads first
-- [ ] The demo's speech page shows its recording in the island, with a button to stop it
-- [ ] A guide, `docs/live-activity.md`, and the README, `limits.md` and `existing-app.md`, with
+- [x] Images from the site, which the app downloads first
+- [x] The demo's speech page shows its recording in the island, with a button to stop it
+- [x] A guide, `docs/live-activity.md`, and the README, `limits.md` and `existing-app.md`, with
       [how to sign it](../decisions.md#signing-with-a-free-apple-id)
-- [ ] What phase 1 showed to be missing
+- [x] What phase 1 showed to be missing: nothing
+- [ ] Tried on the iPhone. [What was built and tested](../decisions.md#buttons-and-images)
 
 **Done when:** a recording started in the demo can be stopped from the locked phone, and someone can follow the
 guide with their own site.

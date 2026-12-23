@@ -598,6 +598,48 @@ sign-out.
 **Not tested on the iPhone, or not reported:** closing the app while an activity shows, two activities at once,
 light and dark colors, Live Activities turned off in Settings, and an iPhone without an island.
 
+### Buttons and images
+
+Phase 2, built on 23 December 2026. How to use it is in [live-activity.md](live-activity.md).
+
+- **Actions are kept by the button's `id`, beside the pieces.** A button on the Lock Screen and in the island then
+  only takes up bytes once.
+- **An action travels inside the activity**, and the layout hands it back as the button's `target`. Keeping it in
+  the app's memory would take no bytes, but iOS can end the app while an activity still shows.
+- **`callPlugin` finds plugins without the shell**, by the name `definePlugin` was given. The app may be in the
+  background without a screen.
+- **What comes next only shows if the call worked**, so the Lock Screen never says that something stopped when it
+  didn't. The `press` event has the error.
+- **An action can end the activity.** Otherwise "Recording stopped" would stay until a page wakes up.
+- **Speech's `stop` keeps the app awake** until the last words are in. The microphone is off by then, and iOS could
+  suspend the app. One line of Swift, the same call as after an interruption.
+- **An image is a full address, of any site**, because many sites keep theirs elsewhere. The plugin doesn't know
+  the site's own address either.
+- **Images are stored under short names, with their folder once** in the activity. The full path of a file takes
+  more than 100 bytes, for each image.
+- **At most 1200 by 480 pixels in all.** Apple says that an image larger than the activity may keep it from starting,
+  without a number. This is 400 by 160 points with 3 pixels each, so a guess.
+- **Image files are deleted at launch if no activity shows**, and on sign-out. An ended activity that is still on
+  the Lock Screen then could lose its image.
+- **An update that waits for an image is dropped once a newer one is there**, and anything still waiting is dropped on
+  sign-out.
+- From `expo-widgets` 58.0.35's source, not run: a tap is passed on inside the app at once. If iOS has to start the
+  app for it, nothing listens yet and it is lost.
+
+Tested on 23 December 2026:
+
+- Unit tests: actions that work, fail, are tapped twice, or are overtaken by a sign-out. Images that are shared, fail,
+  or arrive late. Every new kind of mistake in the content, and the demo's two designs.
+- The layout, compiled by Expo's Babel preset, in the script `expo-widgets` runs on the phone. The source and the
+  packed package gave the same images and button targets.
+- Playwright, with the test playing the app: a recording starts an activity, its button's `press` updates the page, a
+  tap for another page stays in the app, and stopping on the page ends the activity.
+- The demo app builds in Release, with both parts signed for the app group, and is installed on the iPhone 14 Pro.
+
+**Not tested on the iPhone:** all of phase 2. So whether a locked phone stops a recording and shows it, whether the
+last words are complete then, whether images show and at which sizes, failed downloads, and a tap while the app is
+closed.
+
 ## Scrolling
 
 `decelerationRate="normal"` must be set on the webview. When it is missing, the native default is 0,
