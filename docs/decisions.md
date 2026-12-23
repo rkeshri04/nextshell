@@ -45,11 +45,11 @@ of our own, so approaches 2 and 3 in the brief are on hold.
 iPhone 14 Pro over Wi-Fi, Release app, production site, 23 December 2026. Median milliseconds from
 the tap, including the 400 ms demo delay. Small samples, mixing manual and automatic taps.
 
-| Mode | Skeleton | Content | Taps |
-| ---- | -------- | ------- | ---- |
-| A    | 49       | 574     | 13   |
-| B    | none recorded | 718 | 7    |
-| C    | 78       | 562     | 6    |
+| Mode | Skeleton      | Content | Taps |
+| ---- | ------------- | ------- | ---- |
+| A    | 49            | 574     | 13   |
+| B    | none recorded | 718     | 7    |
+| C    | 78            | 562     | 6    |
 
 - The push starts about 62 ms after the tap in mode C and ends at about 550 ms.
 - The spare was ready on all 6 taps. While hidden it ran about 60 animation frames a second and
