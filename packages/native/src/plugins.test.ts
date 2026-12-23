@@ -1,6 +1,12 @@
 import type { NativeToWeb } from "@nextshell/protocol";
 import { expect, test, vi } from "vitest";
-import { definePlugin, handlePluginMessage, MAX_KEPT_EVENTS, type ShellPlugin } from "./plugins";
+import {
+  callPlugin,
+  definePlugin,
+  handlePluginMessage,
+  MAX_KEPT_EVENTS,
+  type ShellPlugin,
+} from "./plugins";
 
 type Battery = {
   methods: { get(): number; fail(): void; echo(args: unknown): unknown };
@@ -53,6 +59,14 @@ test.each([
 test("a result that can't be sent is an error", async () => {
   const answer = await call(createBattery(), "echo", 1n);
   expect(answer).toMatchObject({ type: "error", code: "failed" });
+});
+
+test("the app can call a plugin without a page", async () => {
+  createBattery();
+  expect(await callPlugin("battery", "echo", { a: 1 })).toEqual({ a: 1 });
+  await expect(callPlugin("battery", "fail")).rejects.toThrow("No battery");
+  await expect(callPlugin("battery", "toString")).rejects.toThrow("no method");
+  await expect(callPlugin("speech", "stop")).rejects.toThrow('no plugin "speech"');
 });
 
 test("sends events while connected, with a number only for kept ones", () => {

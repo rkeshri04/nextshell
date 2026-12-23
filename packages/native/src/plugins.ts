@@ -54,6 +54,9 @@ type Definition<T extends PluginType> = {
   onSignOut?(): void;
 };
 
+/** Every plugin of the app by name, for `callPlugin`. */
+const defined = new Map<string, ShellPlugin>();
+
 /**
  * The native half of a plugin. It belongs to the app, not to a page, so what it starts carries on
  * when pages close or load again. Pass it to `<Shell plugins>`.
@@ -70,7 +73,7 @@ export function definePlugin<T extends PluginType = AnyPluginType>({
   let waiting: PluginEvent[] = [];
   let lastSeq = 0;
 
-  return {
+  const plugin: Plugin<T> = {
     name,
     methods,
     emit(event, data, { keep = false } = {}) {
@@ -102,12 +105,14 @@ export function definePlugin<T extends PluginType = AnyPluginType>({
       onSignOut?.();
     },
   };
+  defined.set(name, plugin);
+  return plugin;
 }
 
 /** The answer to a page's call. Never throws. */
 async function answerCall(
   plugin: ShellPlugin | undefined,
-  { plugin: name, id, method, args }: Extract<WebToNative, { type: "call" }>,
+  { plugin: name, id, method, args }: Omit<Extract<WebToNative, { type: "call" }>, "type" | "key">,
 ): Promise<NativeToWeb> {
   const error = (code: PluginErrorCode, message: string): NativeToWeb => ({
     type: "error",
@@ -127,6 +132,13 @@ async function answerCall(
   } catch (cause) {
     return error("failed", cause instanceof Error ? cause.message : String(cause));
   }
+}
+
+/** Runs a method of one of the app's plugins, also while no page is open or awake. Rejects if it fails. */
+export async function callPlugin(plugin: string, method: string, args?: unknown): Promise<unknown> {
+  const answer = await answerCall(defined.get(plugin), { plugin, id: "", method, args });
+  if (answer.type === "error") throw new Error(answer.message);
+  return answer.type === "result" ? answer.value : undefined;
 }
 
 /**
