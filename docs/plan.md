@@ -17,7 +17,7 @@ Test results and the reasons behind decisions are in [decisions.md](decisions.md
 | 3. Feel           | Not started |
 | 4. Release-ready  | Not started |
 
-**To confirm before milestone 2:** one webview per tab (mode A). The rest of this plan assumes it.
+**Decided on 23 December 2026:** one webview per tab (mode A). The rest of this plan follows from it.
 
 ## Milestone 1: prove the idea (done)
 
@@ -36,7 +36,7 @@ Median time from tap to full content, including the 400 ms delay:
 | C: a preloaded webview             | 562 ms  | 6    |
 
 By hand, all three modes felt the same. The brief said to use one webview per tab unless C was
-clearly better, so that is the proposed design.
+clearly better, so we chose mode A.
 
 Fixed along the way:
 

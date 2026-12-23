@@ -56,6 +56,15 @@ the tap, including the 400 ms demo delay. Small samples, mixing manual and autom
   reported itself as visible, so iOS did not throttle it.
 - Mode P has not been run. How the modes feel is still to be judged by hand.
 
+### Decision: mode A, one webview per tab
+
+Decided on 23 December 2026. By hand on the iPhone, all three modes felt the same, and A and C took
+about as long to show content. The brief said to simplify unless C was clearly better.
+
+- We gain a smaller codebase, lower memory use, and no need for `react-native-teleport`.
+- We give up the native slide for each link and a previous page that stays live underneath.
+- Mode C worked on the iPhone, so it is a proven fallback. Its code is in git at `bebb361`.
+
 ## Native header
 
 On iOS 26 and later, Expo Router's header is see-through by default and the page starts underneath
