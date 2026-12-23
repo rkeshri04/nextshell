@@ -69,8 +69,8 @@ What we give up: more memory, more code, and one more native library (`react-nat
 ## Milestone 2: core (done)
 
 **Finished on 23 December 2026.** Every web page opens as a native screen with a preloaded webview.
-After trying it on the iPhone, the overall feel was approved by hand. The checks weren't reported one
-by one.
+It was tested by hand on the iPhone and approved, including the header buttons, `router.back()` and a
+link to a tab that has an open page.
 
 Checked one by one by hand before that change:
 
