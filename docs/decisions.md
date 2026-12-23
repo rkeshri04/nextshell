@@ -156,6 +156,11 @@ so sites need no CSS for it. By hand, the last row was clear of the tab bar. On 
 Zoom is turned off through the viewport tag, set by the app, so the site can still be zoomed in a
 browser. CSS `touch-action` alone let some pinches through.
 
+### Selecting text
+
+Text can't be selected in the app, except in text fields. The app adds the style itself, so sites need
+no CSS and stay selectable in a browser. A site can allow it for an element with `user-select: text`.
+
 ## Scrolling
 
 `decelerationRate="normal"` must be set on the webview. When it is missing, the native default is 0,

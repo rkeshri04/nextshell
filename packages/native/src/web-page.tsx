@@ -31,6 +31,22 @@ const DISABLE_ZOOM = `(() => {
   apply();
 })();true;`;
 
+/**
+ * Native apps don't let you select their text, except where you type. `:where` keeps these rules weak,
+ * so a site can allow it again with its own `user-select: text`. An adopted style sheet leaves the
+ * page's HTML alone, which React checks while hydrating.
+ */
+const DISABLE_TEXT_SELECTION = `(() => {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(\`
+    :where(html) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    :where(input, textarea, [contenteditable]:not([contenteditable="false"])) {
+      -webkit-user-select: text; user-select: text; -webkit-touch-callout: default;
+    }
+  \`);
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+})();true;`;
+
 export type WebPageHandle = {
   /** Messages sent before the page has hydrated are queued. */
   send(message: NativeToWeb): void;
@@ -110,7 +126,7 @@ export function WebPage({ ref, initialUrl, isCovered, onMessage }: Props) {
         onNavigationStateChange={handleNavigation}
         onMessage={handleMessage}
         applicationNameForUserAgent={`${USER_AGENT_TOKEN}/${PROTOCOL_VERSION}`}
-        injectedJavaScriptBeforeContentLoaded={DISABLE_ZOOM}
+        injectedJavaScriptBeforeContentLoaded={DISABLE_ZOOM + DISABLE_TEXT_SELECTION}
         setBuiltInZoomControls={false} // Android
         // Lets the page scroll clear of the tab bar without any CSS from the site.
         contentInsetAdjustmentBehavior="automatic"
