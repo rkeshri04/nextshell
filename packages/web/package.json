@@ -1,26 +1,53 @@
 {
   "name": "@nextshell/web",
   "version": "0.1.0",
+  "description": "Makes a Next.js site feel native inside a nextshell app",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rkeshri04/nextshell.git",
+    "directory": "packages/web"
+  },
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tailwind": "./src/tailwind.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./tailwind": {
+        "types": "./dist/tailwind.d.ts",
+        "default": "./dist/tailwind.js"
+      }
+    }
+  },
   "scripts": {
     "typecheck": "tsc",
-    "test": "vitest run"
-  },
-  "dependencies": {
-    "@nextshell/protocol": "workspace:*"
+    "test": "vitest run",
+    "prepack": "pnpm -w build"
   },
   "peerDependencies": {
     "next": ">=15",
     "react": ">=19"
   },
   "devDependencies": {
+    "@nextshell/protocol": "workspace:*",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "next": "^16.5.3",
+    "postcss": "^8.5.35",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "tailwindcss": "^4.3.5",
+    "tailwindcss3": "npm:tailwindcss@^3.4.19",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   }

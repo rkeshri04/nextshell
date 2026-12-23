@@ -5,6 +5,8 @@
   "type": "module",
   "packageManager": "pnpm@10.11.0",
   "scripts": {
+    "build": "tsdown",
+    "packages": "pnpm --filter \"./packages/{web,native}\" exec pnpm pack --pack-destination ../../dist",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "lint": "biome check .",
@@ -14,6 +16,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
+    "tsdown": "^0.23.11",
     "typescript": "~6.0.3"
   }
 }
