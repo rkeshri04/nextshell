@@ -591,7 +591,12 @@ the team and the app group capability were written into the Xcode project of bot
   playing the app.
 - The demo app builds in Release with the widget extension, and is installed on the iPhone 14 Pro.
 
-**Not tried on the iPhone yet:** everything that shows, the buttons, a tap that opens a page, and sign-out.
+By hand on the iPhone, the same day, all of these passed: the demo's activity in the island, held open and on the
+Lock Screen, its countdown while locked, the "Add one" button, a tap that opens the page, both ways to end it, and
+sign-out.
+
+**Not tested on the iPhone, or not reported:** closing the app while an activity shows, two activities at once,
+light and dark colors, Live Activities turned off in Settings, and an iPhone without an island.
 
 ## Scrolling
 

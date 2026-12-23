@@ -10,7 +10,7 @@ Test results and the reasons behind decisions go in [decisions.md](../decisions.
 
 | Phase                                        | Status                       |
 | -------------------------------------------- | ---------------------------- |
-| 1. A plugin that shows what the site designs | Built, not yet tried by hand |
+| 1. A plugin that shows what the site designs | Done                         |
 | 2. Buttons while asleep, images and guides   | Not started                  |
 
 ## Decided
@@ -51,10 +51,11 @@ Test results and the reasons behind decisions go in [decisions.md](../decisions.
 - [x] A page in the demo that starts, changes and ends one
 - [x] The demo built in Release and installed on the iPhone
 
-**Still to do:** trying it by hand on the iPhone.
-
 **Done when:** on the iPhone, the demo's activity shows in the island and on the Lock Screen, its timer runs while
 locked, a button reaches the page, and a tap opens the right page.
+
+**Done on 23 December 2026**, and tried by hand on the iPhone.
+[What was built and tested](../decisions.md#live-activities).
 
 ## Phase 2: buttons while asleep, images and guides
 
