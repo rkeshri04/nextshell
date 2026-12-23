@@ -6,6 +6,7 @@ or in an app without the plugin, the site is told it isn't there.
 
 The demo has a small one: [its types](../apps/demo-web/lib/battery.ts), [the app's
 half](../apps/demo-native/src/battery.ts) and [a page that uses it](../apps/demo-web/app/battery/page.tsx).
+For writing down speech there is [a ready-made one](speech.md).
 
 ## Write one
 
@@ -55,6 +56,14 @@ start: (args) => {
 ```
 
 A method that throws, or returns a promise that rejects, gives the site the error's message.
+
+`definePlugin` also takes:
+
+| Option                   | What it does                                                                      |
+| ------------------------ | --------------------------------------------------------------------------------- |
+| `onSignOut()`            | Runs when nobody is signed in, also when the app opens that way. Drop stored data |
+| `onConfirm(event, data)` | Runs when a page has handled a [kept event](#events-that-wait)                    |
+| `maxKept`                | How many events are kept. 1000 by default                                         |
 
 ### 3. Add it to the app
 
@@ -137,12 +146,13 @@ speech.on("text", async (text) => {
   try.
 - A page loaded in advance and not yet seen gets none.
 - Events are kept in memory, so closing the app loses them. A plugin that mustn't lose them has to store
-  them itself.
-- Each plugin keeps at most 1000. After that the oldest goes.
+  them itself, and can delete each in `onConfirm`.
+- Each plugin keeps at most `maxKept`. After that the oldest goes.
 - When the user [signs out](existing-app.md#7-if-people-sign-in), all of them are dropped, so the next
   account never sees them. Save what matters before signing out.
 
-Without `keep`, an event only reaches the pages listening at that moment. Use that for what is out of date
+Without `keep`, an event only reaches the pages listening at that moment, and none while the app is in the
+background. Use that for what is out of date
 a moment later, such as a volume meter.
 
 ## Who can call a plugin

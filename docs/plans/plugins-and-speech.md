@@ -12,10 +12,11 @@ Test results and the reasons behind decisions go in [decisions.md](../decisions.
 | -------------------------------- | ----------------- | ---------------------------------------- |
 | 1. Test speech in the background | a throwaway app   | Done: `SpeechAnalyzer`, after short runs |
 | 2. Plugin system                 | nextshell         | Done                                     |
-| 3. Speech plugin                 | a new package     | Next                                     |
-| 4. Apple's newer engine          | the speech plugin | Part of phase 3                          |
+| 3. Speech plugin                 | `packages/speech` | Built. To be tested on the iPhone        |
+| 4. Apple's newer engine          | the speech plugin | Built as part of phase 3                 |
 
-Next, in a new session: the speech plugin (phase 3), with phase 4 as part of it.
+Next: test the speech plugin on the iPhone, then delete `apps/speech-test`.
+[What was built, and what changed from this plan](../decisions.md#speech-plugin).
 
 ## The problem
 
@@ -179,26 +180,27 @@ A package of its own, `@nextshell/speech`, with a native half, a web half and an
 | Method | `setMuted`    | Stops and starts listening within the session                            |
 | Method | `setLanguage` | Changes the language within the session                                  |
 | Method | `stop`        | Ends the session once its last words are in                              |
-| Method | `resume`      | Connects a page to a running session, from the last event it has         |
+| Method | `getSession`  | The running session, for a page that has just loaded or was asleep       |
+| Method | `download`    | Downloads a language                                                     |
 | Event  | `text`        | Words that may still change, or final ones, with start and end times     |
 | Event  | `level`       | How loud it is, for a meter. Not kept while the page is asleep           |
 | Event  | `gap`         | A stretch that wasn't heard, and why                                     |
 | Event  | `problem`     | Why nothing is being heard now, or that it works again                   |
+| Event  | `download`    | How far a download is, or why it failed                                  |
 
 ### Steps
 
-- [ ] The engine behind a small interface of our own, so it can be replaced
-- [ ] The config plugin: background mode `audio`, and required reasons for both permissions
-- [ ] Sessions that outlive the page that started them. Only one runs at a time
-- [ ] Starting again by itself after a phone call, a device change, or an engine that ended
-- [ ] Final text kept on the phone until the site confirms it, so it survives iOS ending the app
-- [ ] The time of each piece of text counted from the start of the session, across restarts
-- [ ] The microphone released at once on stop, and when the user signs out. Plugins aren't told about
-      sign-outs yet
-- [ ] Text the site hasn't confirmed is dropped on sign-out, also what is stored on the phone
-- [ ] Tests with a fake engine: restarts, gaps, late confirmations, and a page that connects again
-- [ ] A page in the demo that records and shows the text
-- [ ] In the guide: which engine to use when, how to avoid counting a sleeping page as a gap while the
+- [x] The engine behind a small interface of our own, so it can be replaced
+- [x] The config plugin: background mode `audio`, and required reasons for both permissions
+- [x] Sessions that outlive the page that started them. Only one runs at a time
+- [x] Starting again by itself after a phone call, a device change, or an engine that ended
+- [x] Final text kept on the phone until the site confirms it, so it survives iOS ending the app
+- [x] The time of each piece of text counted from the start of the session, across restarts
+- [x] The microphone released at once on stop, and when the user signs out
+- [x] Text the site hasn't confirmed is dropped on sign-out, also what is stored on the phone
+- [x] Tests with a fake engine: restarts, gaps, late confirmations, and a page that connects again
+- [x] A page in the demo that records and shows the text
+- [x] In the guide: which engine to use when, how to avoid counting a sleeping page as a gap while the
       plugin records, and adding the waiting text once and in order
 
 **Done when:** in the demo, 60 minutes with the phone locked, including one phone call, gives a full
@@ -206,14 +208,15 @@ transcript apart from the call. Closing the app from the app switcher loses noth
 
 ## Phase 4: Apple's newer engine
 
-Only if phase 1 or real use shows that the first engine isn't good enough. **Ask before writing Swift.**
+Part of phase 3, because phase 1 chose this engine.
 
-- [ ] `SpeechAnalyzer` behind the plugin's engine interface
-- [ ] Downloading a language the first time, with progress the site can show
-- [ ] The first engine as the fallback, for older phones, older iOS versions and missing languages
+- [x] `SpeechAnalyzer` behind the plugin's engine interface
+- [x] Downloading a language the first time, with progress the site can show
+- [x] ~~The first engine as the fallback~~ Dropped: the browser's own recognition covers those phones and
+      languages
 - [ ] Phase 1's tests again, now inside the plugin
 
-**Done when:** it does better than the first engine on the same recordings, and the site didn't change.
+**Done when:** phase 3 is. The comparison was dropped with the first engine.
 
 ## Risks
 

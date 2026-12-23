@@ -250,7 +250,8 @@ Tried by hand on the iPhone and approved on 23 December 2026. Unit tests cover t
   `publishConfig` in each package points to built JavaScript instead, because Node won't load TypeScript
   from `node_modules`. Only pnpm applies it, so pack and publish with pnpm, not npm.
 - `tsdown` builds one file per module. In a single file, `"use client"` would cover `NativeScript` too.
-- The protocol package is built into both others and is private, so there are two packages to install.
+- The protocol package is built into both others and is private, so there are two packages to install, and
+  since the speech plugin an optional third.
 - **Nothing is published.** The README's quick start clones the repo. The guide for existing apps builds
   the packages with `pnpm packages` and installs the files.
 - `expo-splash-screen` and `expo` 58 or later are now peer dependencies of the native package.
@@ -487,6 +488,65 @@ Safari, Settings has no Battery row.
 
 **Not tested on the iPhone:** a page that iOS ended, two pages at once, sign-out dropping events, the frame
 key, and an app without plugins. Android was not built.
+
+## Speech plugin
+
+Phase 3 of [plugins and speech](plans/plugins-and-speech.md), with phase 4 in it, built on 23 December 2026. How to
+use it is in [speech.md](speech.md).
+
+### A timer while locked, with the test app
+
+Before building, on the iPhone 14 Pro (iOS 26.6), charging. A ringing timer stood in for a call.
+
+| Time         | What happened                                                                     |
+| ------------ | --------------------------------------------------------------------------------- |
+| 0:03 to 1:58 | Locked. Listened without a pause                                                  |
+| 1:58         | The timer rang and took the microphone. iOS suspended the app a few seconds later |
+| 3:13         | The timer was stopped. iOS woke the app, still locked                             |
+| 3:13         | One try to listen again failed, "Session activation failed", and iOS suspended it |
+| 4:29         | The app was opened, and listened again at once                                    |
+
+- So a restart while locked can at least be tried. The plugin keeps the app awake for it, for as long as iOS
+  allows, and tries every 2 seconds instead of once.
+- **The audio session now mixes with other apps.** Apple's error for a session that doesn't, started from the
+  background, is one likely reason for the failure. The log doesn't have the error's code, so this is a guess.
+- Final text came every 4.2 seconds on average. 1000 kept events would last about 70 minutes, so the speech
+  plugin keeps 10,000.
+
+### Decisions
+
+- **`definePlugin` got `onSignOut`, `onConfirm` and `maxKept`.** The app also reports a sign-out when it opens
+  signed out. Otherwise text stored by one account could reach the next.
+- **Events that aren't kept don't go to pages while the app is in the background.** Hours of volume levels
+  would reach a sleeping page all at once.
+- **No second engine.** `isSupported` says no on older phones and for other languages, and the site uses the
+  browser's own recognition. So phase 4's fallback and comparison were dropped.
+- **`getSession` instead of `resume`.** Kept events already bring a page what it missed.
+- **`download` is a method of its own**, because it can take longer than the 60 seconds a call may take.
+- **Every interruption, device change and language change starts a new analyzer.** The engine reports times by the
+  clock, and the session counts from its own start, so they stay right without adding up audio. There are
+  reports of an analyzer failing on gaps in its audio.
+- **The logic is TypeScript, and Swift only listens.** So restarts, gaps and sign-outs are tested with a fake
+  engine.
+- **One file for each piece of text**, written before it is sent and deleted once confirmed.
+- **Muting isn't a gap**, and lets go of the microphone.
+- **Signing out cancels.** Words still being worked out are dropped too.
+- The plugin only asks for the microphone. We found nothing from Apple on whether `SpeechAnalyzer` also
+  needs the one for speech recognition, so that has to show on the iPhone. The config plugin still wants a reason for it, because the browser's
+  recognition needs one in the app.
+
+### Tested
+
+On 23 December 2026:
+
+- Unit tests with a fake engine: restarts, gaps, calls, muting, languages, late confirmations, downloads,
+  stored text, and signing out at different moments.
+- Playwright: a browser isn't offered speech, and a page joins a running session and adds waiting text once and
+  in order, with the test playing the app.
+- The demo app builds in Release, and the packed package has the right files.
+
+**Not tested on the iPhone yet:** the plugin itself. That includes 60 minutes locked, a call, AirPods, a
+download, a language change, sign-out, closing the app, battery and heat.
 
 ## Scrolling
 

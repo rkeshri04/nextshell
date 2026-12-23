@@ -52,9 +52,18 @@ These apply to version 0.1.
 - A kept event is dropped once one page has handled it, even if another page didn't get it.
 - A plugin runs only as long as the app does. Carrying on in the background needs a plugin that asks iOS
   for it.
-- A plugin isn't told when the user signs out.
+- A plugin only learns about a sign-out from `<NativeSession>`. A site that switches accounts without
+  reporting one in between gives the next account what was still waiting.
+
+## Speech
+
+- Only on iPhones with iOS 26, and only in the languages Apple offers there.
+- After a call with the phone locked, iOS can refuse the microphone until the app is opened.
+- Changing the microphone or the language misses about a second.
+- iOS limits how many languages one app can have. Past that, a download fails with iOS's message.
+- [What hasn't been tested](decisions.md#speech-plugin), such as a full hour.
 
 ## Not included
 
-OAuth in the app, push notifications, a native sidebar, offline pages, audio recording and a command-line
+OAuth in the app, push notifications, a native sidebar, offline pages, saving audio and a command-line
 tool.

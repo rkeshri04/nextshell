@@ -16,7 +16,8 @@ pnpm install
 pnpm packages
 ```
 
-This creates `nextshell-web-0.4.0.tgz` and `nextshell-native-0.4.0.tgz` in `nextshell/dist`. Your
+This creates `nextshell-web-0.4.0.tgz` and `nextshell-native-0.4.0.tgz` in `nextshell/dist`, and one for
+[speech](speech.md), which is optional. Your
 project refers to these files, so keep them. To build the site or app on another machine, copy them
 into your project first and install them from there.
 

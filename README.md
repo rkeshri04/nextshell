@@ -143,6 +143,8 @@ from `@nextshell/native`, and pass it to the shell:
 <Shell config={config} plugins={[battery]} />;
 ```
 
+[`@nextshell/speech`](docs/speech.md) is a plugin that writes down speech, also while the phone is locked.
+
 ### A custom tab bar
 
 The native tab bar takes its colors from `<NativeTheme>`. To replace it, pass a component to the shell:
@@ -217,6 +219,7 @@ Without Tailwind, use the attribute: `[data-native] nav { display: none; }`.
 | -------------------------------------- | ------------------------------------------------------------------------ |
 | [Existing apps](docs/existing-app.md)  | Adding nextshell to a Next.js app you already have                       |
 | [Plugins](docs/plugins.md)             | Writing and using native features of your own                            |
+| [Speech](docs/speech.md)               | Writing down speech, also while the phone is locked                      |
 | [Testing on an iPhone](docs/iphone.md) | Using a free Apple ID, also [over HTTPS](docs/iphone.md#test-over-https) |
 | [Known limits](docs/limits.md)         | What doesn't work, and what hasn't been tested                           |
 | [Decisions](docs/decisions.md)         | Why it's built this way, with test results                               |
@@ -228,7 +231,7 @@ Without Tailwind, use the attribute: `[data-native] nav { display: none; }`.
 | `pnpm lint`                       | Checks style and formatting. `pnpm format` fixes them           |
 | `pnpm typecheck`, `pnpm test`     | Checks types, and runs the unit tests                           |
 | `pnpm --filter demo-web test:e2e` | Runs the browser tests on the site on port 3000. Build it first |
-| `pnpm packages`                   | Builds both packages into `dist/`, ready to install elsewhere   |
+| `pnpm packages`                   | Builds the packages into `dist/`, ready to install elsewhere    |
 
 The browser tests need WebKit once: `pnpm --filter demo-web exec playwright install webkit`.
 
