@@ -28,6 +28,13 @@ test("a prefetch goes both ways, and only for the site's own pages", () => {
   }
 });
 
+test("a scroll position goes both ways", () => {
+  for (const parse of [parseWebToNative, parseNativeToWeb]) {
+    expect(parse({ type: "scroll", y: 420.5 })).not.toBeNull();
+    expect(parse({ type: "scroll", y: "420" })).toBeNull();
+  }
+});
+
 test("keeps unknown fields, so newer peers can add them", () => {
   expect(parseWebToNative({ type: "navigate", path: "/", extra: 1 })).not.toBeNull();
 });

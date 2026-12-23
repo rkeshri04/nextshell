@@ -2,10 +2,15 @@ import { expect, test } from "vitest";
 import {
   closePage,
   createPage,
+  failPage,
   findTabByTopPage,
+  killPage,
+  loadNearbyPages,
   popToFirstPage,
   pushPage,
   type Stacks,
+  unloadDistantPages,
+  updatePage,
 } from "./stacks";
 
 const ids = (stacks: Stacks) => stacks.map((stack) => stack.map(({ id }) => id));
@@ -45,4 +50,60 @@ test.each([
 test("going to a tab's first page leaves other tabs alone", () => {
   expect(ids(popToFirstPage(stacks, 0))).toEqual([[0], [1]]);
   expect(ids(popToFirstPage(stacks, 1))).toEqual(ids(stacks));
+});
+
+/** The same tabs with every page loaded. */
+const loaded: Stacks = stacks.map((stack) =>
+  stack.map((page) => ({ ...page, startUrl: `https://shop.example/${page.id}` })),
+);
+const unloadedIds = (stacks: Stacks) =>
+  stacks.flat().flatMap(({ id, isUnloaded }) => (isUnloaded ? [id] : []));
+const find = (stacks: Stacks, id: number) => stacks.flat().find((page) => page.id === id);
+const place = { startUrl: "https://shop.example/4?a=1", scrollY: 300 };
+
+test("a killed page loads again at the same place, in a new webview", () => {
+  const killed = killPage(loaded, 4, place, 1000);
+  expect(find(killed, 4)).toMatchObject({ ...place, isUnloaded: true, isCovered: true, loads: 1 });
+  const reloaded = loadNearbyPages(killed, 0);
+  expect(find(reloaded, 4)).toMatchObject({ ...place, isUnloaded: false, isCovered: true });
+});
+
+test("a killed page waits until it can be reached in one step", () => {
+  const killed = [0, 2, 3, 1].reduce((all, id) => killPage(all, id, {}, 1000), loaded);
+  expect(unloadedIds(loadNearbyPages(killed, 0))).toEqual([0, 2, 1]);
+  expect(unloadedIds(loadNearbyPages(killed, 1))).toEqual([0, 2, 3]);
+});
+
+test("a page that crashes again right away shows an error, but one killed later doesn't", () => {
+  const killed = loadNearbyPages(killPage(loaded, 4, place, 1000), 0);
+  const crashed = killPage(killed, 4, place, 5000);
+  expect(find(crashed, 4)?.hasFailed).toBe(true);
+  expect(unloadedIds(loadNearbyPages(crashed, 0))).toEqual([4]);
+  expect(find(killPage(killed, 4, place, 60_000), 4)?.hasFailed).toBeFalsy();
+});
+
+test("a failed page keeps its title, loses its buttons and waits for the user", () => {
+  const header = { title: "Order", actions: [{ label: "Next" }] };
+  const failed = failPage(updatePage(loaded, 4, { header }), 4, place);
+  expect(find(failed, 4)?.header).toEqual({ title: "Order", actions: [] });
+  expect(unloadedIds(loadNearbyPages(failed, 0))).toEqual([4]);
+  const retried = loadNearbyPages(updatePage(failed, 4, { hasFailed: false }), 0);
+  expect(unloadedIds(retried)).toEqual([]);
+});
+
+test("above the limit, the oldest pages that aren't close are unloaded", () => {
+  const getPlace = () => ({ scrollY: 50 });
+  expect(unloadDistantPages(loaded, 0, getPlace, 5)).toBe(loaded);
+  const limited = unloadDistantPages(loaded, 0, getPlace, 4);
+  expect(unloadedIds(limited)).toEqual([2]);
+  expect(find(limited, 2)?.scrollY).toBe(50);
+  // First pages, visible pages and the page below the visible one always stay.
+  expect(unloadedIds(unloadDistantPages(loaded, 0, getPlace, 1))).toEqual([2]);
+  // In a tab that isn't showing, only the first and the top page stay.
+  expect(unloadedIds(unloadDistantPages(loaded, 1, getPlace, 1))).toEqual([2, 3]);
+});
+
+test("tabs that were never visited don't count towards the limit", () => {
+  const unvisited = updatePage(loaded, 1, { startUrl: undefined });
+  expect(unloadDistantPages(unvisited, 0, () => ({}), 4)).toBe(unvisited);
 });

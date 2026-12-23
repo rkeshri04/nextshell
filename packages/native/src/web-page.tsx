@@ -6,10 +6,11 @@ import {
   USER_AGENT_TOKEN,
   type WebToNative,
 } from "@nextshell/protocol";
-import { type Ref, useImperativeHandle, useRef } from "react";
-import { Linking, StyleSheet, useColorScheme, View } from "react-native";
+import { type Ref, useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from "react";
+import { ActivityIndicator, Linking, StyleSheet, useColorScheme, View } from "react-native";
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from "react-native-webview";
 import { isSameSite } from "./config";
+import type { Place } from "./stacks";
 
 /**
  * Turns off zooming through the viewport tag, which WebKit enforces itself. CSS `touch-action` let
@@ -47,14 +48,24 @@ const DISABLE_TEXT_SELECTION = `(() => {
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 })();true;`;
 
+/** Sent by the script below as soon as a new document starts, before any of it shows. */
+const DOCUMENT_STARTED = "nextshell:document-started";
+const REPORT_DOCUMENT = `window.ReactNativeWebView.postMessage("${DOCUMENT_STARTED}");true;`;
+
+/** Most pages show sooner, and a spinner that only flashes makes them feel slower. */
+const SPINNER_DELAY_MS = 1000;
+const TIMEOUT_MS = 30_000;
+/** How long a server error gets to show the site's own error page, which has to hydrate first. */
+const ERROR_PAGE_MS = 1000;
+
 export type WebPageHandle = {
   /** Messages sent before the page has hydrated are queued. */
   send(message: NativeToWeb): void;
   isReady(): boolean;
   /** Goes back within the page, such as after a query change. Returns false if it can't. */
   goBack(): boolean;
-  /** The address the page is on now. */
-  url(): string;
+  /** The address the page is on now, and how far it is scrolled. */
+  place(): Required<Place>;
 };
 
 type Props = {
@@ -64,14 +75,35 @@ type Props = {
   /** Hides the page behind a plain background. */
   isCovered?: boolean;
   onMessage(message: WebToNative): void;
+  /** A new document replaced the last one, so whatever covered it is out of date. */
+  onDocument(): void;
+  /** The page couldn't load, or took too long. */
+  onFail(): void;
+  /** The system ended the webview's process, usually to free memory. */
+  onKilled(): void;
 };
 
-export function WebPage({ ref, initialUrl, isCovered, onMessage }: Props) {
+export function WebPage({
+  ref,
+  initialUrl,
+  isCovered = false,
+  onMessage,
+  onDocument,
+  onFail,
+  onKilled,
+}: Props) {
   const webView = useRef<WebView<object>>(null);
   const source = useRef({ uri: initialUrl }).current;
   const ready = useRef(false);
   const queue = useRef<NativeToWeb[]>([]);
   const location = useRef({ url: initialUrl, canGoBack: false });
+  const scrollY = useRef(0);
+  const errorPageTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Outside the window a webview waits before it starts to load, and that shouldn't count.
+  const [firstLoad, setFirstLoad] = useState<"waiting" | "loading" | "done">("waiting");
+  const [isSlow, setIsSlow] = useState(false);
+  const [hasServerError, setHasServerError] = useState(false);
+  const isBlank = isCovered || firstLoad === "loading" || hasServerError;
   const backgroundColor = useColorScheme() === "dark" ? "#000" : "#fff";
 
   const isOwnSite = (url: string) => isSameSite(source.uri, url);
@@ -90,13 +122,37 @@ export function WebPage({ ref, initialUrl, isCovered, onMessage }: Props) {
       if (canGoBack) webView.current?.goBack();
       return canGoBack;
     },
-    url: () => location.current.url,
+    place: () => ({ startUrl: location.current.url, scrollY: scrollY.current }),
   }));
+
+  const handleTimeout = useEffectEvent(onFail);
+  useEffect(() => {
+    if (!isBlank) return;
+    const spinner = setTimeout(() => setIsSlow(true), SPINNER_DELAY_MS);
+    const timeout = setTimeout(handleTimeout, TIMEOUT_MS);
+    return () => {
+      clearTimeout(spinner);
+      clearTimeout(timeout);
+      setIsSlow(false);
+    };
+  }, [isBlank]);
+
+  useEffect(() => () => clearTimeout(errorPageTimer.current), []);
 
   function handleMessage({ nativeEvent }: WebViewMessageEvent) {
     if (!isOwnSite(nativeEvent.url)) return;
+    if (nativeEvent.data === DOCUMENT_STARTED) {
+      ready.current = false;
+      scrollY.current = 0;
+      setFirstLoad("done");
+      onDocument();
+      return;
+    }
     const message = parseWebToNative(nativeEvent.data);
+    if (message?.type === "scroll") scrollY.current = message.y;
     if (message?.type === "ready") {
+      clearTimeout(errorPageTimer.current);
+      setHasServerError(false);
       ready.current = true;
       for (const queued of queue.current.splice(0)) inject(queued);
     }
@@ -105,6 +161,14 @@ export function WebPage({ ref, initialUrl, isCovered, onMessage }: Props) {
 
   function handleNavigation({ url, canGoBack }: WebViewNavigation) {
     if (isOwnSite(url)) location.current = { url, canGoBack };
+  }
+
+  /** Below 500, such as for a missing page, the site's answer is worth showing. */
+  function handleHttpError(statusCode: number) {
+    if (statusCode < 500) return;
+    setHasServerError(true);
+    clearTimeout(errorPageTimer.current);
+    errorPageTimer.current = setTimeout(onFail, ERROR_PAGE_MS);
   }
 
   /** Other sites open in the system browser, unless they are embedded in the page. */
@@ -125,8 +189,16 @@ export function WebPage({ ref, initialUrl, isCovered, onMessage }: Props) {
         onShouldStartLoadWithRequest={shouldLoad}
         onNavigationStateChange={handleNavigation}
         onMessage={handleMessage}
+        onLoadStart={() => setFirstLoad((state) => (state === "waiting" ? "loading" : state))}
+        onError={onFail}
+        onHttpError={({ nativeEvent }) => handleHttpError(nativeEvent.statusCode)}
+        renderError={() => <View />}
+        onContentProcessDidTerminate={onKilled}
+        onRenderProcessGone={onKilled} // Android
         applicationNameForUserAgent={`${USER_AGENT_TOKEN}/${PROTOCOL_VERSION}`}
-        injectedJavaScriptBeforeContentLoaded={DISABLE_ZOOM + DISABLE_TEXT_SELECTION}
+        injectedJavaScriptBeforeContentLoaded={
+          REPORT_DOCUMENT + DISABLE_ZOOM + DISABLE_TEXT_SELECTION
+        }
         setBuiltInZoomControls={false} // Android
         // Lets the page scroll clear of the tab bar without any CSS from the site.
         contentInsetAdjustmentBehavior="automatic"
@@ -134,9 +206,16 @@ export function WebPage({ ref, initialUrl, isCovered, onMessage }: Props) {
         decelerationRate="normal"
         style={[styles.fill, { backgroundColor }]}
       />
-      {isCovered && <View style={[StyleSheet.absoluteFill, { backgroundColor }]} />}
+      {isBlank && (
+        <View style={[StyleSheet.absoluteFill, styles.cover, { backgroundColor }]}>
+          {isSlow && <ActivityIndicator />}
+        </View>
+      )}
     </View>
   );
 }
 
-const styles = StyleSheet.create({ fill: { flex: 1 } });
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  cover: { alignItems: "center", justifyContent: "center" },
+});

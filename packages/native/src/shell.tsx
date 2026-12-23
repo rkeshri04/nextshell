@@ -1,7 +1,14 @@
 import type { WebToNative } from "@nextshell/protocol";
 import { type Href, router, Stack, useFocusEffect, useNavigation, useTheme } from "expo-router";
-import { useCallback, useRef, useState } from "react";
-import { BackHandler, type NativeSyntheticEvent, Platform, StyleSheet, View } from "react-native";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  AppState,
+  BackHandler,
+  type NativeSyntheticEvent,
+  Platform,
+  StyleSheet,
+  View,
+} from "react-native";
 import {
   ScreenStack,
   type TabSelectedEvent,
@@ -11,15 +18,20 @@ import {
 import { SafeAreaView } from "react-native-screens/experimental";
 import { Portal, PortalHost, PortalProvider } from "react-native-teleport";
 import { resolveRoute, type ShellConfig } from "./config";
+import { ErrorScreen } from "./error-screen";
 import { PageScreen } from "./page-screen";
 import {
   closePage,
   createPage,
+  failPage,
   findTabByTopPage,
+  killPage,
+  loadNearbyPages,
   type Page,
   popToFirstPage,
   pushPage,
   type Stacks,
+  unloadDistantPages,
   updatePage,
 } from "./stacks";
 import { WebPage, type WebPageHandle } from "./web-page";
@@ -38,10 +50,24 @@ export function Shell({ config }: { config: ShellConfig }) {
   );
   /** Always up to date, so a second message in the same moment sees what the first one did. */
   const latest = useRef(stacks);
-  const change = useCallback((update: (stacks: Stacks) => Stacks) => {
-    latest.current = update(latest.current);
-    setStacks(latest.current);
-  }, []);
+  const latestTab = useRef(0);
+
+  /** Where a page is now. Behind its cover, a page can still be somewhere else. */
+  const placeOf = useCallback(
+    (page?: Page) => (page && !page.isCovered && webPages.get(page.id)?.place()) || {},
+    [webPages],
+  );
+
+  const change = useCallback(
+    (update: (stacks: Stacks) => Stacks) => {
+      let next = update(latest.current);
+      // In the background, iOS would soon kill new webviews again.
+      if (AppState.currentState !== "background") next = loadNearbyPages(next, latestTab.current);
+      latest.current = unloadDistantPages(next, latestTab.current, placeOf);
+      setStacks(latest.current);
+    },
+    [placeOf],
+  );
 
   /** A webview that has already loaded the site, for the next page to open in. */
   const [spare, setSpareState] = useState<Page>();
@@ -57,6 +83,12 @@ export function Shell({ config }: { config: ShellConfig }) {
     baseProvenance: 0,
   });
   const selectedIndex = tabs.findIndex(({ path }) => path === selection.selectedScreenKey);
+
+  /** Loads the pages of this tab that went away while another one was showing. */
+  function showTab(index: number) {
+    latestTab.current = index;
+    change((all) => all);
+  }
 
   /** Goes back within the page, or closes it. Returns false on a tab's first page. */
   const goBack = useCallback(
@@ -92,6 +124,7 @@ export function Shell({ config }: { config: ShellConfig }) {
     setSelection({ selectedScreenKey, baseProvenance: provenance });
     const index = tabs.findIndex(({ path }) => path === selectedScreenKey);
     visitTab(index, new URL(selectedScreenKey, url).href);
+    showTab(index);
   }
 
   /** The spare waits on the first tab's page. A link there opens the tab, so no screen needs it. */
@@ -99,6 +132,36 @@ export function Shell({ config }: { config: ShellConfig }) {
     if (latestSpare.current) return;
     setSpare(createPage(nextId.current++, "", new URL(tabs[0].path, url).href));
   }
+
+  /** Coming back to the app, loads what iOS killed in the meantime. */
+  const handleActive = useEffectEvent(() => {
+    change((all) => all);
+    // Not while the app is still starting, when the first page should load alone.
+    if ([...webPages.values()].some((webPage) => webPage.isReady())) prepareSpare();
+  });
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") handleActive();
+    });
+    return () => subscription.remove();
+  }, []);
+
+  /** A broken spare isn't replaced right away, because the next one would probably break too. */
+  function dropSpare(id: number) {
+    if (latestSpare.current?.id !== id) return false;
+    setSpare(undefined);
+    return true;
+  }
+
+  function handleFail(id: number) {
+    if (!dropSpare(id)) change((all) => failPage(all, id, placeOf(findPage(id))));
+  }
+
+  function handleKilled(id: number) {
+    if (!dropSpare(id)) change((all) => killPage(all, id, placeOf(findPage(id)), Date.now()));
+  }
+
+  const findPage = (id: number) => latest.current.flat().find((page) => page.id === id);
 
   /** Uses the spare if it has loaded. Otherwise a new webview is faster than waiting for it. */
   function openPage(tab: number, path: string, title: string) {
@@ -108,7 +171,11 @@ export function Shell({ config }: { config: ShellConfig }) {
       spareWebPage.send({ type: "open", path });
       setSpare(undefined);
       change((all) =>
-        pushPage(all, tab, { ...createPage(spare.id, title, spare.startUrl), isCovered: true }),
+        // Not the spare's address, in case the page has to load again before it has opened.
+        pushPage(all, tab, {
+          ...createPage(spare.id, title, new URL(path, url).href),
+          isCovered: true,
+        }),
       );
     } else {
       const page = createPage(nextId.current++, title, new URL(path, url).href);
@@ -118,14 +185,16 @@ export function Shell({ config }: { config: ShellConfig }) {
 
   function handleMessage(id: number, message: WebToNative) {
     switch (message.type) {
-      case "ready":
-        // Also sent when Next.js fell back to loading the whole page.
-        change((all) => updatePage(all, id, { isCovered: false }));
+      case "ready": {
+        // A page that was reloaded stays covered until it is back where it was.
+        const y = findPage(id)?.scrollY;
+        if (y !== undefined) webPages.get(id)?.send({ type: "scroll", y });
         // Later spares wait until a screen has finished sliding in.
         if (id < tabs.length) prepareSpare();
         return;
+      }
       case "opened":
-        return change((all) => updatePage(all, id, { isCovered: false }));
+        return change((all) => updatePage(all, id, { isCovered: false, scrollY: undefined }));
       case "prefetch": {
         const webPage = latestSpare.current && webPages.get(latestSpare.current.id);
         const { path } = message;
@@ -145,6 +214,14 @@ export function Shell({ config }: { config: ShellConfig }) {
         const { title, actions } = message;
         change((all) => updatePage(all, id, { header: { title, actions } }));
       }
+    }
+  }
+
+  /** Also happens when Next.js fell back to loading the whole page, which never reports `opened`. */
+  function handleDocument(id: number) {
+    const page = findPage(id);
+    if (page?.isCovered && page.scrollY === undefined) {
+      change((all) => updatePage(all, id, { isCovered: false }));
     }
   }
 
@@ -168,14 +245,22 @@ export function Shell({ config }: { config: ShellConfig }) {
     const target = new URL(path, url).href;
     visitTab(index, target);
     const first = webPages.get(index);
-    if (first && first.url() !== target) first.send({ type: "open", path });
+    if (first && first.place().startUrl !== target) first.send({ type: "open", path });
+    // Without a webview, it loads the right address when it gets one.
+    const page = findPage(index);
+    if (page?.isUnloaded && page.startUrl !== target) {
+      change((all) => updatePage(all, index, { startUrl: target, scrollY: undefined }));
+    }
     change((all) => popToFirstPage(all, index));
+    showTab(index);
     setSelection((last) => ({ ...last, selectedScreenKey: tabs[index]?.path ?? "" }));
   }
 
   const renderWebPage = (page: Page) =>
-    page.startUrl && (
+    page.startUrl &&
+    !page.isUnloaded && (
       <WebPage
+        key={page.loads}
         ref={(handle) => {
           if (handle) webPages.set(page.id, handle);
           return () => {
@@ -185,8 +270,22 @@ export function Shell({ config }: { config: ShellConfig }) {
         initialUrl={page.startUrl}
         isCovered={page.isCovered}
         onMessage={(message) => handleMessage(page.id, message)}
+        onDocument={() => handleDocument(page.id)}
+        onFail={() => handleFail(page.id)}
+        onKilled={() => handleKilled(page.id)}
       />
     );
+
+  function renderScreenContent(page: Page, depth: number, isTop: boolean) {
+    if (page.hasFailed) {
+      const retry = () => change((all) => updatePage(all, page.id, { hasFailed: false }));
+      return <ErrorScreen onRetry={retry} />;
+    }
+    if (depth === 0) return renderWebPage(page);
+    // A page that loads again below another one stays behind the tabs until it is ready, because its
+    // screen is outside the window and nothing would load there.
+    return (isTop || !page.isCovered) && <PortalHost name={String(page.id)} style={styles.fill} />;
+  }
 
   const openedPages = stacks.flatMap((stack) => stack.slice(1));
   // In the order they were created, so a webview keeps its place when it becomes a screen.
@@ -231,7 +330,7 @@ export function Shell({ config }: { config: ShellConfig }) {
                 style={styles.fill}
                 nativeContainerStyle={{ backgroundColor: colors.background }}
               >
-                {stacks[index]?.map((page, depth) => (
+                {stacks[index]?.map((page, depth, stack) => (
                   <PageScreen
                     key={page.id}
                     page={page}
@@ -239,11 +338,7 @@ export function Shell({ config }: { config: ShellConfig }) {
                     onAppear={depth > 0 ? prepareSpare : undefined}
                     onClose={(count) => change((all) => closePage(all, page.id, count))}
                   >
-                    {depth === 0 ? (
-                      renderWebPage(page)
-                    ) : (
-                      <PortalHost name={String(page.id)} style={styles.fill} />
-                    )}
+                    {renderScreenContent(page, depth, depth === stack.length - 1)}
                   </PageScreen>
                 ))}
               </ScreenStack>

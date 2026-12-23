@@ -17,8 +17,10 @@ export type WebToNative =
   | { type: "navigate"; path: string; title?: string }
   /** A finger landed on a link, so the app can get the page ready. */
   | { type: "prefetch"; path: string }
-  /** The page asked for with `open` is showing. */
+  /** The page asked for with `open`, or the position asked for with `scroll`, is showing. */
   | { type: "opened" }
+  /** The page has scrolled and come to rest, so the app can return here if it reloads the page. */
+  | { type: "scroll"; y: number }
   /** `router.back()` was called. The app decides what to go back to. */
   | { type: "back" }
   /** What the page's native header shows. Without a title, it shows the link's or the tab's. */
@@ -29,6 +31,8 @@ export type NativeToWeb =
   | { type: "open"; path: string }
   /** Get another page ready to open. */
   | { type: "prefetch"; path: string }
+  /** Go back to where the page was before the app reloaded it. */
+  | { type: "scroll"; y: number }
   /** A header action was tapped. */
   | { type: "action"; label: string };
 
@@ -51,6 +55,7 @@ const webToNative: Schema<WebToNative> = {
   navigate: { path, title: optionalString },
   prefetch: { path },
   opened: {},
+  scroll: { y: number },
   back: {},
   header: { title: optionalString, actions: headerActions },
 };
@@ -58,6 +63,7 @@ const webToNative: Schema<WebToNative> = {
 const nativeToWeb: Schema<NativeToWeb> = {
   open: { path },
   prefetch: { path },
+  scroll: { y: number },
   action: { label: string },
 };
 

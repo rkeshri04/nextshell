@@ -74,6 +74,40 @@ test("inside the app, a tap asks the app and Next.js opens its answer", async ({
   await context.close();
 });
 
+test("inside the app, a reloaded page can go back to where it was", async ({ browser }) => {
+  const context = await browser.newContext({ userAgent: "Test NextShell/1", hasTouch: true });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    const sent: string[] = [];
+    Object.assign(window, {
+      sent,
+      ReactNativeWebView: { postMessage: (m: string) => sent.push(m) },
+    });
+  });
+  const sent = () =>
+    page.evaluate(() => (window as unknown as { sent: string[] }).sent.map((m) => JSON.parse(m)));
+  const scrollTo = (y: number) =>
+    page.evaluate(
+      (detail) => window.dispatchEvent(new CustomEvent("nextshell:message", { detail })),
+      { type: "scroll", y },
+    );
+
+  await page.goto("/");
+  await expect.poll(sent).toContainEqual({ type: "ready", protocol: 1 });
+  await scrollTo(1200);
+  await expect.poll(sent).toContainEqual({ type: "opened" });
+  expect(await page.evaluate(() => window.scrollY)).toBe(1200);
+  await expect.poll(sent).toContainEqual({ type: "scroll", y: 1200 });
+
+  // A page that has become shorter shows anyway, scrolled as far as it goes.
+  await page.reload();
+  await expect.poll(sent).toContainEqual({ type: "ready", protocol: 1 });
+  await scrollTo(1_000_000);
+  await expect.poll(sent).toContainEqual({ type: "opened" });
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(1200);
+  await context.close();
+});
+
 test("going back restores the scroll position", async ({ page }) => {
   await page.goto("/");
   const link = page.getByRole("link", { name: "#1050" });

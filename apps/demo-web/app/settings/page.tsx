@@ -39,6 +39,11 @@ export default function SettingsPage() {
             About
           </Link>
         </li>
+        <li>
+          <Link className="row" href="/debug">
+            Debug
+          </Link>
+        </li>
         <li className="row">
           Opened in
           <span className="muted">{native ? "The app" : "A browser"}</span>

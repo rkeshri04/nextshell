@@ -130,7 +130,7 @@ TypeScript from a package installed in `node_modules`, so the published package 
   moves.
 - **Prefetch:** 40 ms after a finger lands on a link, the page tells the app and the spare prefetches.
   Moving the finger cancels it.
-- If iOS kills the spare while it waits, the next page opens blank. Recovery is in milestone 3.
+- If iOS kills the spare or it can't load, it is dropped. The next page then opens in a new webview.
 
 ### Going back from code
 
@@ -169,6 +169,39 @@ hand on the iPhone. In the app, `NativeProvider` sets `data-pressed` on the pres
 instead: after 150 ms, or on release for a quick tap, and never again in a touch that has moved. Sites
 style `[data-pressed]` and limit `:active` to browsers with `html:not([data-native])`.
 
+## Milestone 3
+
+### Losing and reloading a page's webview
+
+Not tried by hand yet. The page logic is covered by unit tests, and scroll restoring by Playwright.
+
+- **One mechanism for three cases:** a webview killed by iOS, a page above the cap, and Retry. The page
+  gives up its webview and later gets a new one with the same address. What the user typed and the
+  history within the page are lost.
+- Pages report their position after each scroll. A reloaded page stays covered until it has scrolled
+  back there, for at most 1.5 seconds. Only the page's own scrolling is restored, not boxes inside it.
+- **When a page loads again:** when it is on top of the showing tab or just below. Never while the app
+  is in the background, where iOS would soon kill it again.
+- A pushed page that loads below another one waits behind the tabs, like the spare, because webviews
+  don't load outside the window. A tab's first page can't, so it loads when it comes into view.
+- **The cap is 6 live pages**, plus the spare. The oldest pages in the middle of a stack go first. Each
+  tab's first and top page always stay, so many tabs can go above the cap. Six is a guess, because
+  memory hasn't been measured.
+- A page killed twice within 10 seconds shows the error screen, so a page that always crashes doesn't
+  reload forever.
+- A dropped spare is replaced after the next page has opened, or when the user returns to the app. Not
+  right away, because memory is probably low.
+
+### Pages that can't load
+
+- The native error screen appears when there is no connection, after 30 seconds without a page, or for
+  a server error (500 and up). The header and its back button stay.
+- After a server error the site gets 1 second to show its own error page. Below 500, such as for a
+  missing page, the site's page is always shown.
+- A page that is still blank after 1 second shows a spinner.
+- A connection that drops halfway through a page isn't detected, because `react-native-webview` doesn't
+  report it.
+
 ## Scrolling
 
 `decelerationRate="normal"` must be set on the webview. When it is missing, the native default is 0,
@@ -179,3 +212,4 @@ not iOS's 0.998, and scrolling stops as if it hit a wall. Found by hand on an iP
 - Android: not built or run. No Android SDK on the development machine.
 - Links to other sites. The demo has none.
 - How much memory many open pages use.
+- iOS killing the spare. The Debug page can only crash itself.

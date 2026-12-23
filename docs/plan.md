@@ -14,7 +14,7 @@ Test results and the reasons behind decisions are in [decisions.md](decisions.md
 | ----------------- | ----------- |
 | 1. Prove the idea | Done        |
 | 2. Core           | Done        |
-| 3. Feel           | Not started |
+| 3. Feel           | In progress |
 | 4. Release-ready  | Not started |
 
 **Decided on 23 December 2026: every web page opens as a real iOS screen, using a preloaded webview
@@ -120,6 +120,12 @@ Settled while building, with reasons in [decisions.md](decisions.md):
 screen working, and swiping back from an order feels the same as from About.
 
 ## Milestone 3: feel
+
+Built in four groups: reliability, startup and appearance, sheets, haptics. An item is ticked once it
+has been tried by hand on the iPhone.
+
+Built, not tried by hand yet: the error screen, recovery and the cap on live webviews. The demo has a
+Debug page under Settings that crashes a page or answers with a server error.
 
 - [ ] Forms as native sheets, each with its own temporary webview
 - [ ] `broadcast` and `useBroadcast`, so saving in a sheet refreshes the pages behind it
