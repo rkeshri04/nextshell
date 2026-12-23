@@ -552,6 +552,47 @@ was changed after the first timer test works.
 **Not tested on the iPhone, or not reported:** 60 minutes locked, a real call, AirPods, a download, a language
 change, sign-out, closing the app, battery and heat.
 
+## Live Activities
+
+Phase 1 of [the Dynamic Island and Lock Screen](plans/live-activity.md), built on 23 December 2026.
+
+### Decisions
+
+- **One layout for every design.** `expo-widgets` turns a layout function into text and runs it in the widget
+  extension. Ours draws whatever description it gets, so a site can change its design without a new app.
+- **The app gives each activity its ID, and the site remembers what it belongs to.** Nothing is stored in the app,
+  and `getActive` still works after it was closed.
+- **Strict about mistakes, but not about what is new.** A wrong value fails with its place, such as
+  `content.lockScreen.row[1].size`, because it would otherwise only show as an empty island. Unknown extra
+  settings are ignored, but an unknown kind of piece fails.
+- **At most 3900 bytes**, counted as they are sent. `expo-widgets` puts the content's JSON in a string, so each
+  quote takes two bytes and less fits than Apple's 4 KB suggests.
+- **No `isSupported`.** `expo-widgets` can't tell whether the user has turned Live Activities off until one
+  starts, so `start` fails instead.
+- **A timer gets a fixed width** unless the site sets one, because iOS makes it as wide as it can.
+- **A tap opens a page through a link** such as `shop:///?page=%2Forders`. From Expo Router's source, such a link
+  returns to the shell's screen, and the shell then opens the page. Any app can open such a link, so only
+  pages of the site are accepted. Signed out, it is ignored.
+- **All activities end on sign-out**, because they may show something of that account.
+
+### Signing with a free Apple ID
+
+App groups work with a free Apple ID. But `xcodebuild` with the team only on the command line made profiles
+with an empty list of groups, and failed twice with "doesn't match the entitlements file's value". It worked once
+the team and the app group capability were written into the Xcode project of both targets.
+
+### Tested
+
+- Unit tests: every kind of piece and mistake, the size, activities from before the app was closed, sign-out, and
+  links to other sites.
+- The layout, compiled by Expo's Babel preset, in the script `expo-widgets` runs on the phone. Both the source and
+  the packed package gave the expected pieces.
+- Playwright: a browser is offered nothing, and the demo's page starts, changes and ends an activity, with the test
+  playing the app.
+- The demo app builds in Release with the widget extension, and is installed on the iPhone 14 Pro.
+
+**Not tried on the iPhone yet:** everything that shows, the buttons, a tap that opens a page, and sign-out.
+
 ## Scrolling
 
 `decelerationRate="normal"` must be set on the webview. When it is missing, the native default is 0,

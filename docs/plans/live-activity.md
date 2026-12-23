@@ -8,10 +8,10 @@ Test results and the reasons behind decisions go in [decisions.md](../decisions.
 
 ## Status
 
-| Phase                                        | Status      |
-| -------------------------------------------- | ----------- |
-| 1. A plugin that shows what the site designs | In progress |
-| 2. Buttons while asleep, images and guides   | Not started |
+| Phase                                        | Status                       |
+| -------------------------------------------- | ---------------------------- |
+| 1. A plugin that shows what the site designs | Built, not yet tried by hand |
+| 2. Buttons while asleep, images and guides   | Not started                  |
 
 ## Decided
 
@@ -42,14 +42,16 @@ Test results and the reasons behind decisions go in [decisions.md](../decisions.
 | Method | `getActive` | The IDs of those still showing, also after the app was closed          |
 | Event  | `press`     | A button was tapped. Kept until a page has handled it                  |
 
-- [ ] The pieces: text, icon, timer, progress, button, row, column and spacer, with colors, fonts and sizes
-- [ ] One layout that draws them in the island's places and on the Lock Screen
-- [ ] Checks on everything the site sends, with errors that say what is wrong and where, also for the 4 KB
-- [ ] All activities end on sign-out
-- [ ] A tap opens the site's page. This needs links into the app in `packages/native`
-- [ ] Unit tests, and a Playwright test of the demo page
-- [ ] A page in the demo that starts, changes and ends one
-- [ ] The demo built in Release and installed on the iPhone
+- [x] The pieces: text, icon, timer, progress, button, row, column and spacer, with colors, fonts and sizes
+- [x] One layout that draws them in the island's places and on the Lock Screen
+- [x] Checks on everything the site sends, with errors that say what is wrong and where, also for the 4 KB
+- [x] All activities end on sign-out
+- [x] A tap opens the site's page. This needs links into the app in `packages/native`
+- [x] Unit tests, and a Playwright test of the demo page
+- [x] A page in the demo that starts, changes and ends one
+- [x] The demo built in Release and installed on the iPhone
+
+**Still to do:** trying it by hand on the iPhone.
 
 **Done when:** on the iPhone, the demo's activity shows in the island and on the Lock Screen, its timer runs while
 locked, a button reaches the page, and a tap opens the right page.
@@ -60,7 +62,8 @@ locked, a button reaches the page, and a tap opens the right page.
       asleep. It can also say what the activity shows next
 - [ ] Images from the site, which the app downloads first
 - [ ] The demo's speech page shows its recording in the island, with a button to stop it
-- [ ] A guide, `docs/live-activity.md`, and the README, `limits.md` and `existing-app.md`
+- [ ] A guide, `docs/live-activity.md`, and the README, `limits.md` and `existing-app.md`, with
+      [how to sign it](../decisions.md#signing-with-a-free-apple-id)
 - [ ] What phase 1 showed to be missing
 
 **Done when:** a recording started in the demo can be stopped from the locked phone, and someone can follow the
