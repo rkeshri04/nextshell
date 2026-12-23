@@ -9,6 +9,8 @@ type NextRouter = ReturnType<typeof useNextRouter>;
 type PushOptions = Parameters<NextRouter["push"]>[1] & {
   /** Header title to show while the next page loads. */
   nativeTitle?: string;
+  /** Changes the page inside the current screen, instead of opening a new one. */
+  samePage?: boolean;
 };
 
 /** Next.js's `useRouter`, except that inside the app `push` and `back` are handled by the app. */
@@ -17,8 +19,8 @@ export function useRouter() {
   return useMemo(
     () => ({
       ...router,
-      push(href: string, { nativeTitle, ...options }: PushOptions = {}) {
-        if (!navigateInApp(href, nativeTitle)) router.push(href, options);
+      push(href: string, { nativeTitle, samePage, ...options }: PushOptions = {}) {
+        if (samePage || !navigateInApp(href, nativeTitle)) router.push(href, options);
       },
       back() {
         if (isNative()) postToNative({ type: "back" });

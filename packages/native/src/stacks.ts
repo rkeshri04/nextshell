@@ -8,6 +8,11 @@ export type Page = {
   title: string;
   /** What the page asked for with `<NativeHeader>`. */
   header: { title?: string; actions: HeaderAction[] };
+  isHeaderHidden?: boolean;
+  /** Always shown without the header and the tab bar, because of a rule. */
+  isFullScreen?: boolean;
+  /** Full screen for now, because the page asked for it with `<NativeFullScreen>`. */
+  wantsFullScreen?: boolean;
   /** Shown as a sheet over everything, including the tabs. */
   isSheet?: boolean;
   /** Loaded in advance, behind the tabs. It moves to its screen when its tab is first visited. */
@@ -46,6 +51,16 @@ export const createPage = (id: number, title: string, startUrl?: string): Page =
   loads: 0,
 });
 
+/** Sheets never are. They cover the tabs anyway, and can't lose their header while open. */
+export const isFullScreen = (page: Page): boolean =>
+  !page.isSheet && Boolean(page.isFullScreen || page.wantsFullScreen);
+
+/** Whether a tab shows a full-screen page, also when that has a sheet over it. */
+export function hasFullScreenPage(stack: Page[]): boolean {
+  const top = stack.filter((page) => !page.isSheet).at(-1);
+  return top !== undefined && isFullScreen(top);
+}
+
 /** The tab where this page is on top, or -1 when it is covered or closed. */
 export const findTabByTopPage = (stacks: Stacks, id: number): number =>
   stacks.findIndex((stack) => stack.at(-1)?.id === id);
@@ -80,9 +95,11 @@ export const reloadOtherPages = (stacks: Stacks, id: number): Stacks =>
 
 /** Keeps only the first page, and counts a load so that it can't get its old webview back. */
 const emptyTab = (stack: Page[], startUrl?: string): Page[] =>
-  stack
-    .slice(0, 1)
-    .map(({ id, title, loads }) => ({ ...createPage(id, title, startUrl), loads: loads + 1 }));
+  stack.slice(0, 1).map(({ id, title, isHeaderHidden, loads }) => ({
+    ...createPage(id, title, startUrl),
+    isHeaderHidden,
+    loads: loads + 1,
+  }));
 
 /** Closes the sheets on top of a tab, because a page can only be pushed below them. */
 export const closeSheets = (stacks: Stacks, tab: number): Stacks =>
@@ -99,6 +116,8 @@ const unload = (page: Page, place: Place): Page => ({
   ...place,
   isUnloaded: true,
   isCovered: true,
+  // The page asks again once it is back. Until then, the user needs the bars.
+  wantsFullScreen: false,
   loads: page.loads + 1,
 });
 

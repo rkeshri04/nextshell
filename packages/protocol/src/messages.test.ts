@@ -50,6 +50,14 @@ test("a session is either signed in or signed out", () => {
   expect(parseWebToNative({ type: "session", signedIn: "yes" })).toBeNull();
 });
 
+test("a theme can leave colors out, but only has hex colors", () => {
+  const theme = (colors: unknown) => parseWebToNative({ type: "theme", colors, isDark: true });
+  expect(theme({ background: "#0f172a", tint: "#FF8800" })).not.toBeNull();
+  expect(theme({})).not.toBeNull();
+  expect(theme({ bar: "var(--bar)" })).toBeNull();
+  expect(theme(null)).toBeNull();
+});
+
 test("only known haptics are accepted", () => {
   expect(parseWebToNative({ type: "haptic", style: "success" })).not.toBeNull();
   expect(parseWebToNative({ type: "haptic", style: "toString" })).toBeNull();

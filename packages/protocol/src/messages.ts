@@ -10,6 +10,9 @@ export type HeaderAction = {
   icon?: string;
 };
 
+/** Colors as `#rrggbb`. The app uses its own for those the site leaves out. */
+export type SiteColors = { background?: string; bar?: string; text?: string; tint?: string };
+
 const HAPTIC_STYLES = [
   "selection",
   "light",
@@ -38,6 +41,10 @@ export type WebToNative =
   | { type: "header"; title?: string; actions: HeaderAction[] }
   /** Whether someone is signed in to the site. */
   | { type: "session"; signedIn: boolean }
+  /** The site's colors, for the app's bars. `isDark` is missing when the site didn't say. */
+  | { type: "theme"; colors: SiteColors; isDark?: boolean }
+  /** The page wants the whole screen, without the app's bars, or no longer does. */
+  | { type: "fullScreen"; isFullScreen: boolean }
   /** Something changed that other open pages may show. The app passes it on to them. */
   | { type: "broadcast"; name: string; data?: unknown }
   | { type: "haptic"; style: HapticStyle };
@@ -49,6 +56,8 @@ export type NativeToWeb =
   | { type: "prefetch"; path: string }
   /** Go back to where the page was before the app reloaded it. */
   | { type: "scroll"; y: number }
+  /** Whether `back` would do something now. */
+  | { type: "screen"; canGoBack: boolean }
   /** A header action was tapped. */
   | { type: "action"; label: string }
   /** Another page called `broadcast()`. */
@@ -62,6 +71,14 @@ const boolean: Check = (v) => typeof v === "boolean";
 const anything: Check = () => true;
 const hapticStyle: Check = (v) => HAPTIC_STYLES.includes(v as HapticStyle);
 const optionalString: Check = (v) => v === undefined || string(v);
+const optionalBoolean: Check = (v) => v === undefined || boolean(v);
+const optionalHex: Check = (v) =>
+  v === undefined || (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v));
+const siteColors: Check = (v) => {
+  if (typeof v !== "object" || v === null) return false;
+  const { background, bar, text, tint } = v as SiteColors;
+  return [background, bar, text, tint].every(optionalHex);
+};
 /** A same-site path. `//host` and `/\host` are rejected because browsers read them as other origins. */
 const path: Check = (v) => typeof v === "string" && /^\/(?![/\\])/.test(v);
 const headerActions: Check = (v) =>
@@ -80,6 +97,8 @@ const webToNative: Schema<WebToNative> = {
   back: {},
   header: { title: optionalString, actions: headerActions },
   session: { signedIn: boolean },
+  theme: { colors: siteColors, isDark: optionalBoolean },
+  fullScreen: { isFullScreen: boolean },
   broadcast: { name: string, data: anything },
   haptic: { style: hapticStyle },
 };
@@ -88,6 +107,7 @@ const nativeToWeb: Schema<NativeToWeb> = {
   open: { path },
   prefetch: { path },
   scroll: { y: number },
+  screen: { canGoBack: boolean },
   action: { label: string },
   broadcast: { name: string, data: anything },
 };

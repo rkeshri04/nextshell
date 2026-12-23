@@ -4,6 +4,7 @@ import { PROTOCOL_VERSION } from "@nextshell/protocol";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useTransition } from "react";
 import { isNative, onNativeMessage, postToNative } from "./bridge";
+import { setCanGoBack } from "./can-go-back";
 import { closeKeyboardOnTouch } from "./keyboard";
 import { afterPaint } from "./paint";
 import { trackPresses } from "./presses";
@@ -21,6 +22,7 @@ export function NativeProvider({ children }: { children: ReactNode }) {
       // `replace`, so there is no way back to the page this webview was on before.
       if (message.type === "open") startOpening(() => router.replace(message.path));
       if (message.type === "prefetch") router.prefetch(message.path);
+      if (message.type === "screen") setCanGoBack(message.canGoBack);
       if (message.type === "scroll") restoreScroll(message.y, reportOpened);
     });
     postToNative({ type: "ready", protocol: PROTOCOL_VERSION });

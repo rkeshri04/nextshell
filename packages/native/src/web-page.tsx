@@ -93,7 +93,11 @@ type Props = {
   backgroundColor: string;
   /** Hides the page behind a skeleton. */
   isCovered?: boolean;
+  /** Whether the page's screen can close. The page can also go back within itself. */
+  isClosable: boolean;
   onMessage(message: WebToNative): void;
+  /** A new document replaced the last one, and with it everything that one asked for. */
+  onDocument(): void;
   /** A new document has painted, so whatever covered the last one is out of date. */
   onPainted(): void;
   /** The page couldn't load, or took too long. */
@@ -107,7 +111,9 @@ export function WebPage({
   initialUrl,
   backgroundColor,
   isCovered = false,
+  isClosable,
   onMessage,
+  onDocument,
   onPainted,
   onFail,
   onKilled,
@@ -118,6 +124,8 @@ export function WebPage({
   const painted = useRef(false);
   const queue = useRef<NativeToWeb[]>([]);
   const location = useRef({ url: initialUrl, canGoBack: false });
+  const [hasHistory, setHasHistory] = useState(false);
+  const canGoBack = isClosable || hasHistory;
   const scrollY = useRef(0);
   const errorPageTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Outside the window a webview waits before it starts to load, and that shouldn't count.
@@ -145,6 +153,12 @@ export function WebPage({
     place: () => ({ startUrl: location.current.url, scrollY: scrollY.current }),
   }));
 
+  // For `<NativeBackButton>`. A page that isn't ready is told once it is.
+  useEffect(() => {
+    if (!ready.current) return;
+    webView.current?.injectJavaScript(toInjectedScript({ type: "screen", canGoBack }));
+  }, [canGoBack]);
+
   const handleTimeout = useEffectEvent(onFail);
   useEffect(() => {
     if (!isBlank) return;
@@ -165,6 +179,7 @@ export function WebPage({
       ready.current = false;
       painted.current = false;
       scrollY.current = 0;
+      onDocument();
       return;
     }
     if (nativeEvent.data === DOCUMENT_PAINTED) {
@@ -179,13 +194,16 @@ export function WebPage({
       clearTimeout(errorPageTimer.current);
       setHasServerError(false);
       ready.current = true;
+      inject({ type: "screen", canGoBack });
       for (const queued of queue.current.splice(0)) inject(queued);
     }
     if (message) onMessage(message);
   }
 
   function handleNavigation({ url, canGoBack }: WebViewNavigation) {
-    if (isOwnSite(url)) location.current = { url, canGoBack };
+    if (!isOwnSite(url)) return;
+    location.current = { url, canGoBack };
+    setHasHistory(canGoBack);
   }
 
   /** Below 500, such as for a missing page, the site's answer is worth showing. */

@@ -3,7 +3,8 @@ import { useTheme } from "expo-router";
 import type { ComponentProps, ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Text } from "react-native";
 import { ScreenStackHeaderRightView, ScreenStackItem } from "react-native-screens";
-import type { Page } from "./stacks";
+import { SafeAreaView } from "react-native-screens/experimental";
+import { isFullScreen, type Page } from "./stacks";
 
 type ScreenProps = ComponentProps<typeof ScreenStackItem>;
 type HeaderConfig = NonNullable<ScreenProps["headerConfig"]>;
@@ -13,6 +14,8 @@ type SymbolIcon = Extract<Extract<HeaderButton, { type: "button" }>["icon"], { t
 type Props = {
   page: Page;
   backgroundColor: string;
+  /** Behind the status bar, on a page without a header. */
+  edgeColor: string;
   onAction(label: string): void;
   /** The screen has finished sliding in, or is showing again. */
   onAppear?(): void;
@@ -25,6 +28,7 @@ type Props = {
 export function PageScreen({
   page,
   backgroundColor,
+  edgeColor,
   onAction,
   onAppear,
   onClose,
@@ -33,7 +37,10 @@ export function PageScreen({
   const { colors, dark } = useTheme();
   const { title = page.title, actions } = page.header;
 
+  const isHeaderHidden = page.isHeaderHidden || isFullScreen(page);
+
   const headerConfig: HeaderConfig = {
+    hidden: isHeaderHidden,
     title,
     titleColor: colors.text,
     color: Platform.OS === "ios" ? colors.primary : colors.text,
@@ -70,7 +77,10 @@ export function PageScreen({
       onDismissed={({ nativeEvent }) => onClose(nativeEvent.dismissCount)}
       onHeaderBackButtonClicked={() => onClose(1)} // Android
     >
-      {children}
+      {/* Without a header, nothing else keeps the page below the status bar. */}
+      <SafeAreaView edges={{ top: isHeaderHidden }} style={{ backgroundColor: edgeColor }}>
+        {children}
+      </SafeAreaView>
     </ScreenStackItem>
   );
 }

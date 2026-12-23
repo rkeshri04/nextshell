@@ -31,7 +31,7 @@ test.each([
   ["/help/billing", "native"],
   ["/help/billing/refunds", "native"],
 ])("%s uses the first matching rule", (href, type) => {
-  expect(resolveRoute(shell, href)).toEqual({ type });
+  expect(resolveRoute(shell, href)).toMatchObject({ type });
 });
 
 test.each([
@@ -40,7 +40,7 @@ test.each([
   ["/orders/map", "push"],
   ["/orders/7/map/full", "push"],
 ])("a parameter in %s matches exactly one segment", (href, type) => {
-  expect(resolveRoute(shell, href)).toEqual({ type });
+  expect(resolveRoute(shell, href)).toMatchObject({ type });
 });
 
 test.each([
@@ -48,7 +48,7 @@ test.each([
   ["a page below a tab's path", "/settings/profile"],
   ["the page above a wildcard", "/help"],
 ])("%s is pushed", (_name, href) => {
-  expect(resolveRoute(shell, href)).toEqual({ type: "push" });
+  expect(resolveRoute(shell, href)).toMatchObject({ type: "push" });
 });
 
 test("another page is on the same site", () => {
@@ -64,4 +64,23 @@ test.each([
   "",
 ])("'%s' is not on the site", (url) => {
   expect(isSameSite(shell.url, url)).toBe(false);
+});
+
+test("a rule decides about the bars, and otherwise the config does", () => {
+  const bars = defineShell({
+    ...shell,
+    header: false,
+    rules: [
+      { path: "/orders/:id", header: true },
+      { path: "/chat/:id", fullScreen: true },
+      { path: "/new", open: "sheet", fullScreen: true },
+    ],
+  });
+  const at = (path: string) => resolveRoute(bars, path);
+  expect(at("/other")).toEqual({ type: "push", isHeaderHidden: true, isFullScreen: false });
+  expect(at("/orders/7")).toEqual({ type: "push", isHeaderHidden: false, isFullScreen: false });
+  expect(at("/chat/7")).toMatchObject({ type: "push", isFullScreen: true });
+  // A sheet covers the tabs anyway.
+  expect(at("/new")).toMatchObject({ type: "sheet", isFullScreen: false });
+  expect(resolveRoute(shell, "/orders/7")).toMatchObject({ isHeaderHidden: false });
 });

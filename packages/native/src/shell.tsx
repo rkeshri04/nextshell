@@ -1,6 +1,14 @@
 import type { WebToNative } from "@nextshell/protocol";
-import { type Href, router, SplashScreen, Stack, useFocusEffect, useNavigation } from "expo-router";
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  type Href,
+  router,
+  SplashScreen,
+  Stack,
+  ThemeProvider,
+  useFocusEffect,
+  useNavigation,
+} from "expo-router";
+import { type ReactNode, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   AppState,
   BackHandler,
@@ -17,7 +25,7 @@ import {
 } from "react-native-screens";
 import { SafeAreaView } from "react-native-screens/experimental";
 import { Portal, PortalHost, PortalProvider } from "react-native-teleport";
-import { getBackground, resolveRoute, type ShellConfig } from "./config";
+import { getBackground, type PageBars, resolveRoute, type ShellConfig } from "./config";
 import { ErrorScreen } from "./error-screen";
 import { playHaptic } from "./haptics";
 import { PageScreen } from "./page-screen";
@@ -27,6 +35,8 @@ import {
   createPage,
   failPage,
   findTabByTopPage,
+  hasFullScreenPage,
+  isFullScreen,
   killPage,
   loadNearbyPages,
   type Page,
@@ -38,6 +48,8 @@ import {
   unloadDistantPages,
   updatePage,
 } from "./stacks";
+import type { TabBarProps } from "./tab-bar";
+import { type SiteTheme, useShellTheme } from "./theme";
 import { WebPage, type WebPageHandle } from "./web-page";
 
 /** Someone waiting longer than this should see that the app is running. */
@@ -46,17 +58,29 @@ const SPLASH_TIMEOUT_MS = 5000;
 // Before anything renders. Otherwise the splash screen goes away with the first empty screen.
 SplashScreen.preventAutoHideAsync();
 
-export function Shell({ config }: { config: ShellConfig }) {
+type Props = {
+  config: ShellConfig;
+  /**
+   * Replaces the native tab bar. Called only while the tab bar should show, so return a component
+   * instead of using hooks in it.
+   */
+  renderTabBar?(props: TabBarProps): ReactNode;
+};
+
+export function Shell({ config, renderTabBar }: Props) {
   const { tabs, url } = config;
-  const backgroundColor = getBackground(config)[useColorScheme() === "dark" ? "dark" : "light"];
+  const [siteTheme, setSiteTheme] = useState<SiteTheme>({ colors: {} });
+  const systemBackground = getBackground(config)[useColorScheme() === "dark" ? "dark" : "light"];
+  const { theme, edgeColor } = useShellTheme(siteTheme, systemBackground);
+  const backgroundColor = theme.colors.background;
   const navigation = useNavigation();
   const webPages = useRef(new Map<number, WebPageHandle>()).current;
   const nextId = useRef(tabs.length);
   const tabUrl = (index: number) => new URL(tabs[index]?.path ?? "/", url).href;
 
   const [stacks, setStacks] = useState<Stacks>(() =>
-    tabs.map(({ path, title }, i) => [
-      createPage(i, title, i === 0 ? new URL(path, url).href : undefined),
+    tabs.map(({ title, header = config.header ?? true }, i) => [
+      { ...createPage(i, title, i === 0 ? tabUrl(0) : undefined), isHeaderHidden: !header },
     ]),
   );
   /** Always up to date, so a second message in the same moment sees what the first one did. */
@@ -164,6 +188,18 @@ export function Shell({ config }: { config: ShellConfig }) {
     showTab(index);
   }
 
+  /** Does what the native tab bar does by itself. */
+  function handleCustomTabSelected(index: number) {
+    if (index !== selectedIndex) {
+      visitTab(index);
+      selectTab(index);
+    } else if ((latest.current[index]?.length ?? 0) > 1) {
+      change((all) => popToFirstPage(all, index));
+    } else {
+      webPages.get(index)?.send({ type: "scroll", y: 0 });
+    }
+  }
+
   /** The spare waits on the first tab's page. A link there opens the tab, so no screen needs it. */
   function prepareSpare() {
     if (latestSpare.current) return;
@@ -208,7 +244,12 @@ export function Shell({ config }: { config: ShellConfig }) {
   const findPage = (id: number) => latest.current.flat().find((page) => page.id === id);
 
   /** Uses the spare if it has loaded. Otherwise a new webview is faster than waiting for it. */
-  function openPage(tab: number, path: string, title: string, isSheet: boolean) {
+  function openPage(
+    tab: number,
+    path: string,
+    title: string,
+    options: PageBars & { isSheet: boolean },
+  ) {
     const spare = latestSpare.current;
     const spareWebPage = spare && webPages.get(spare.id);
     if (spare && spareWebPage?.isReady()) {
@@ -218,13 +259,13 @@ export function Shell({ config }: { config: ShellConfig }) {
         // Not the spare's address, in case the page has to load again before it has opened.
         pushPage(all, tab, {
           ...createPage(spare.id, title, new URL(path, url).href),
+          ...options,
           isCovered: true,
-          isSheet,
         }),
       );
     } else {
       const page = createPage(nextId.current++, title, new URL(path, url).href);
-      change((all) => pushPage(all, tab, { ...page, isSheet }));
+      change((all) => pushPage(all, tab, { ...page, ...options }));
     }
   }
 
@@ -283,12 +324,27 @@ export function Shell({ config }: { config: ShellConfig }) {
       }
       case "session":
         return handleSession(id, message.signedIn);
+      case "theme": {
+        const { colors, isDark } = message;
+        return setSiteTheme((last) =>
+          // Every page reports the same colors, and that shouldn't draw everything again.
+          JSON.stringify(last) === JSON.stringify({ colors, isDark }) ? last : { colors, isDark },
+        );
+      }
+      case "fullScreen":
+        return change((all) => updatePage(all, id, { wantsFullScreen: message.isFullScreen }));
       case "haptic":
         return playHaptic(message.style);
       case "broadcast": {
         // The spare too, because it has already loaded a page. Unloaded pages load afresh later.
         for (const [otherId, webPage] of webPages) if (otherId !== id) webPage.send(message);
       }
+    }
+  }
+
+  function handleDocument(id: number) {
+    if (findPage(id)?.wantsFullScreen) {
+      change((all) => updatePage(all, id, { wantsFullScreen: false }));
     }
   }
 
@@ -305,11 +361,13 @@ export function Shell({ config }: { config: ShellConfig }) {
     // Ignores a second tap while the first one is already opening a screen.
     if (tab === -1 || !navigation.isFocused()) return;
     const destination = resolveRoute(config, path);
-    if (destination.type === "sheet") return openPage(tab, path, title, true);
+    if (destination.type === "sheet") {
+      return openPage(tab, path, title, { ...getBars(destination), isSheet: true });
+    }
     change((all) => closeSheets(all, tab));
     switch (destination.type) {
       case "push":
-        return openPage(tab, path, title, false);
+        return openPage(tab, path, title, { ...getBars(destination), isSheet: false });
       case "native":
         return router.push(path as Href);
       case "tab":
@@ -332,6 +390,8 @@ export function Shell({ config }: { config: ShellConfig }) {
     selectTab(index);
   }
 
+  const isFirstPage = (page: Page) => page.id < tabs.length;
+
   const renderWebPage = (page: Page) =>
     page.startUrl &&
     !page.isUnloaded && (
@@ -346,7 +406,9 @@ export function Shell({ config }: { config: ShellConfig }) {
         initialUrl={page.startUrl}
         backgroundColor={backgroundColor}
         isCovered={page.isCovered}
+        isClosable={!isFirstPage(page) && page !== spare}
         onMessage={(message) => handleMessage(page.id, message)}
+        onDocument={() => handleDocument(page.id)}
         onPainted={() => handlePainted(page.id)}
         onFail={() => handleFail(page.id)}
         onKilled={() => handleKilled(page.id)}
@@ -356,7 +418,9 @@ export function Shell({ config }: { config: ShellConfig }) {
   function renderScreenContent(page: Page, isTop: boolean) {
     if (page.hasFailed) {
       const retry = () => change((all) => updatePage(all, page.id, { hasFailed: false }));
-      return <ErrorScreen onRetry={retry} />;
+      const close = () => change((all) => closePage(all, page.id));
+      const needsBackButton = !isFirstPage(page) && (page.isHeaderHidden || isFullScreen(page));
+      return <ErrorScreen onRetry={retry} onBack={needsBackButton ? close : undefined} />;
     }
     // A page that loads in another tab or below another page stays behind the tabs until it is
     // ready, because its screen is outside the window and nothing would load there.
@@ -364,67 +428,100 @@ export function Shell({ config }: { config: ShellConfig }) {
     return isInScreen && <PortalHost name={String(page.id)} style={styles.fill} />;
   }
 
+  // Only the site's color, because the system's own bar looks better than a plain one.
+  const { bar, background } = siteTheme.colors;
+  const barColor = bar ?? background;
+  const barAppearance = barColor ? { tabBarBackgroundColor: barColor } : undefined;
+  const isTabFullScreen = hasFullScreenPage(stacks[selectedIndex] ?? []);
+  const isTabBarHidden = isSignedIn === false || isTabFullScreen;
+
   const pages = stacks.flat();
   // In the order they were created, so a webview keeps its place when it becomes a screen.
   const portals = (spare ? [...pages, spare] : pages).sort((a, b) => a.id - b.id);
 
   return (
-    <PortalProvider>
-      {/* Each page has its own header. */}
-      <Stack.Screen options={{ headerShown: false }} />
-      {/* Webviews load here, behind the tabs. Outside the window they wouldn't load on iOS. Once a
+    <ThemeProvider value={theme}>
+      <PortalProvider>
+        {/* Each page has its own header. */}
+        <Stack.Screen
+          options={{ headerShown: false, statusBarStyle: theme.dark ? "light" : "dark" }}
+        />
+        {/* Webviews load here, behind the tabs. Outside the window they wouldn't load on iOS. Once a
           screen has a host with a page's ID, the live webview moves there. */}
-      <SafeAreaView
-        // Below the status bar, as in a screen. Otherwise the page would shift when it moves.
-        edges={{ top: true }}
-        style={StyleSheet.absoluteFill}
-        aria-hidden
-      >
+        <SafeAreaView
+          // Below the status bar, as in a screen. Otherwise the page would shift when it moves.
+          edges={{ top: true }}
+          style={StyleSheet.absoluteFill}
+          aria-hidden
+        >
+          <View style={styles.fill}>
+            {portals.map((page) => (
+              <Portal key={page.id} hostName={String(page.id)} style={StyleSheet.absoluteFill}>
+                {renderWebPage(page)}
+              </Portal>
+            ))}
+          </View>
+        </SafeAreaView>
         <View style={styles.fill}>
-          {portals.map((page) => (
-            <Portal key={page.id} hostName={String(page.id)} style={StyleSheet.absoluteFill}>
-              {renderWebPage(page)}
-            </Portal>
-          ))}
-        </View>
-      </SafeAreaView>
-      <Tabs.Host
-        navStateRequest={selection}
-        // Without this, a late update from here could undo a tab the user has just tapped.
-        rejectStaleNavStateUpdates
-        tabBarHidden={isSignedIn === false}
-        onTabSelected={handleTabSelected}
-      >
-        {tabs.map(({ title, path, icon }, index) => (
-          <Tabs.Screen
-            key={path}
-            screenKey={path}
-            title={title}
-            ios={{ icon: { type: "sfSymbol", name: icon } }}
+          <Tabs.Host
+            navStateRequest={selection}
+            // Without this, a late update from here could undo a tab the user has just tapped.
+            rejectStaleNavStateUpdates
+            tabBarHidden={isTabBarHidden || renderTabBar !== undefined}
+            ios={{ tabBarTintColor: siteTheme.colors.tint }}
+            onTabSelected={handleTabSelected}
           >
-            {/* Pages end above the tab bar. If they went on behind it, iOS would only add space to
+            {tabs.map(({ title, path, icon }, index) => (
+              <Tabs.Screen
+                key={path}
+                screenKey={path}
+                title={title}
+                ios={{
+                  icon: { type: "sfSymbol", name: icon },
+                  // Before iOS 26. Since then the bar is see-through and shows the color behind it. Its
+                  // light or dark style stays the phone's, because setting it could reach the webviews,
+                  // and then the site would see the wrong `prefers-color-scheme`.
+                  standardAppearance: barAppearance,
+                  scrollEdgeAppearance: barAppearance,
+                }}
+                android={{ standardAppearance: barAppearance }}
+              >
+                {/* Pages end above the tab bar. If they went on behind it, iOS would only add space to
                 those that scroll, and the bar would cover the end of a page that fills the screen. */}
-            <SafeAreaView edges={{ bottom: true }} style={{ backgroundColor }}>
-              <ScreenStack style={styles.fill} nativeContainerStyle={{ backgroundColor }}>
-                {stacks[index]?.map((page, depth, stack) => (
-                  <PageScreen
-                    key={page.id}
-                    page={page}
-                    backgroundColor={backgroundColor}
-                    onAction={(label) => webPages.get(page.id)?.send({ type: "action", label })}
-                    onAppear={depth > 0 ? prepareSpare : undefined}
-                    onClose={(count) => change((all) => closePage(all, page.id, count))}
-                  >
-                    {renderScreenContent(page, depth === stack.length - 1)}
-                  </PageScreen>
-                ))}
-              </ScreenStack>
-            </SafeAreaView>
-          </Tabs.Screen>
-        ))}
-      </Tabs.Host>
-    </PortalProvider>
+                <SafeAreaView
+                  edges={{ bottom: true }}
+                  style={{ backgroundColor: isTabBarHidden ? backgroundColor : edgeColor }}
+                >
+                  <ScreenStack style={styles.fill} nativeContainerStyle={{ backgroundColor }}>
+                    {stacks[index]?.map((page, depth, stack) => (
+                      <PageScreen
+                        key={page.id}
+                        page={page}
+                        backgroundColor={backgroundColor}
+                        edgeColor={edgeColor}
+                        onAction={(label) => webPages.get(page.id)?.send({ type: "action", label })}
+                        onAppear={depth > 0 ? prepareSpare : undefined}
+                        onClose={(count) => change((all) => closePage(all, page.id, count))}
+                      >
+                        {renderScreenContent(page, depth === stack.length - 1)}
+                      </PageScreen>
+                    ))}
+                  </ScreenStack>
+                </SafeAreaView>
+              </Tabs.Screen>
+            ))}
+          </Tabs.Host>
+        </View>
+        {!isTabBarHidden &&
+          renderTabBar?.({ tabs, selectedIndex, onSelect: handleCustomTabSelected })}
+      </PortalProvider>
+    </ThemeProvider>
   );
 }
+
+const getBars = ({ isHeaderHidden, isFullScreen }: PageBars): PageBars => ({
+  isHeaderHidden,
+  isFullScreen,
+});
 
 const styles = StyleSheet.create({ fill: { flex: 1 } });

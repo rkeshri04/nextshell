@@ -5,6 +5,7 @@ import {
   createPage,
   failPage,
   findTabByTopPage,
+  hasFullScreenPage,
   killPage,
   loadNearbyPages,
   popToFirstPage,
@@ -138,4 +139,26 @@ test("signing in keeps the page it happened on and reloads the ones below it", (
 
 test("signing in on another tab closes the pages of this one", () => {
   expect(ids(reloadOtherPages(loaded, 1))).toEqual([[0], [1]]);
+});
+
+test("a tab is full screen because of a rule or the page itself, also below a sheet", () => {
+  const first = createPage(0, "Orders");
+  const video = { ...createPage(2, "Video"), wantsFullScreen: true };
+  const sheet = { ...createPage(3, "Form"), isSheet: true, wantsFullScreen: true };
+  expect(hasFullScreenPage([first, { ...video, wantsFullScreen: false, isFullScreen: true }])).toBe(
+    true,
+  );
+  expect(hasFullScreenPage([first, video, sheet])).toBe(true);
+  expect(hasFullScreenPage([video, first])).toBe(false);
+  expect(hasFullScreenPage([first, sheet])).toBe(false);
+});
+
+test("a page that crashes gives the bars back", () => {
+  const failed = failPage(updatePage(loaded, 4, { wantsFullScreen: true }), 4, place);
+  expect(hasFullScreenPage(failed[0] ?? [])).toBe(false);
+});
+
+test("a tab without a header still has none after signing out", () => {
+  const reset = resetTabs(updatePage(loaded, 1, { isHeaderHidden: true }), "https://shop.example/");
+  expect(find(reset, 1)?.isHeaderHidden).toBe(true);
 });
