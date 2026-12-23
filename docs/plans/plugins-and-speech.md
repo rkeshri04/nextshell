@@ -11,12 +11,11 @@ Test results and the reasons behind decisions go in [decisions.md](../decisions.
 | Phase                            | Where             | Status                                   |
 | -------------------------------- | ----------------- | ---------------------------------------- |
 | 1. Test speech in the background | a throwaway app   | Done: `SpeechAnalyzer`, after short runs |
-| 2. Plugin system                 | nextshell         | Built, waiting for a check on the iPhone |
-| 3. Speech plugin                 | a new package     | Waits for phase 2                        |
+| 2. Plugin system                 | nextshell         | Done                                     |
+| 3. Speech plugin                 | a new package     | Next                                     |
 | 4. Apple's newer engine          | the speech plugin | Part of phase 3                          |
 
-Next: try the demo's plugin on the iPhone, which finishes phase 2. The speech plugin (phase 3) comes after
-it.
+Next, in a new session: the speech plugin (phase 3), with phase 4 as part of it.
 
 ## The problem
 
@@ -165,16 +164,7 @@ await speech?.call("start", { language: "en-US" });
 **Done when:** the demo's plugin works on the iPhone, its events arrive after the app was minimized, the
 demo site still works in a browser, and an app without plugins behaves as before.
 
-What was [built and tested](../decisions.md#plugin-system). The first three rows below work on the iPhone.
-Still to check are the last two:
-
-| Do this                                                        | Expect                                 |
-| -------------------------------------------------------------- | -------------------------------------- |
-| Settings, then Battery                                         | The level, and whether it is charging  |
-| On that page, plug in or unplug the charger                    | A new row at once                      |
-| Minimize the app, plug in or unplug, and return                | A new row for the change               |
-| Go back to Settings, plug in or unplug, and open Battery again | A row for the change made while closed |
-| Open the demo in Safari                                        | No Battery row in Settings             |
+**Done on 23 December 2026.** [What was built and tested](../decisions.md#plugin-system).
 
 ## Phase 3: speech plugin
 
@@ -205,6 +195,7 @@ A package of its own, `@nextshell/speech`, with a native half, a web half and an
 - [ ] The time of each piece of text counted from the start of the session, across restarts
 - [ ] The microphone released at once on stop, and when the user signs out. Plugins aren't told about
       sign-outs yet
+- [ ] Text the site hasn't confirmed is dropped on sign-out, also what is stored on the phone
 - [ ] Tests with a fake engine: restarts, gaps, late confirmations, and a page that connects again
 - [ ] A page in the demo that records and shows the text
 - [ ] In the guide: which engine to use when, how to avoid counting a sleeping page as a gap while the

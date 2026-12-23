@@ -460,7 +460,7 @@ Phase 2 of [plugins and speech](plans/plugins-and-speech.md), built on 23 Decemb
 - **The spare gets no kept events.** It would confirm them without anyone seeing them. Tabs loaded in advance
   do get them, because they are real pages.
 - **Kept events are dropped on sign-out**, so one account never gets another's. Anything not yet saved is lost
-  with them.
+  with them. Confirmed for the speech plugin too: the site has to save before signing out.
 - **A call fails after 60 seconds**, long enough for someone to answer a permission question.
 
 ### Embedded frames
@@ -481,11 +481,12 @@ On 23 December 2026:
   test playing the app.
 - The demo app with its battery plugin builds in Release and installs on the iPhone 14 Pro.
 
-By hand on the iPhone, the same day: the demo's battery plugin works, and with its page open, charger
-changes show up after the app was in the background.
+By hand on the iPhone, the same day: the demo's battery plugin works. Charger changes show up after the app
+was in the background, and those made while the Battery page was closed show up when it opens again. In
+Safari, Settings has no Battery row.
 
-**Not tested on the iPhone:** events for a page that was closed when they happened, a page that iOS ended,
-two pages at once, the frame key, and an app without plugins. Android was not built.
+**Not tested on the iPhone:** a page that iOS ended, two pages at once, sign-out dropping events, the frame
+key, and an app without plugins. Android was not built.
 
 ## Scrolling
 
