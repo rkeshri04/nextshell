@@ -146,7 +146,7 @@ Labels must differ from each other.
 a new one. `broadcast()` takes `{ skipSelf: true }` to leave out the page that sends it.
 
 `<NativeSession>` is for sites with accounts. See
-[how to use it](docs/existing-app.md#6-if-people-sign-in).
+[how to use it](docs/existing-app.md#7-if-people-sign-in).
 
 ### Styling pages in the app
 
@@ -175,7 +175,7 @@ Without Tailwind, use the attribute: `[data-native] nav { display: none; }`.
 ## More
 
 - [Add nextshell to an existing Next.js app](docs/existing-app.md)
-- [Test on an iPhone with a free Apple ID](docs/iphone.md)
+- [Test on an iPhone with a free Apple ID](docs/iphone.md), also [over HTTPS](docs/iphone.md#test-over-https)
 - [Known limits](docs/limits.md)
 - [Decisions and test results](docs/decisions.md)
 

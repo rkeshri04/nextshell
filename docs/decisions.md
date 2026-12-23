@@ -319,6 +319,19 @@ Reported from the product: pushed screens were laid out 83 points too tall, the 
 - Ending the whole stack above the bar is right for all of these, and is what Android already did. We give up
   pages showing through the see-through tab bar of iOS 26.
 
+### Advice for a site's own layout
+
+Reported from the product and written down in the guides. No code changed for these.
+
+- **`viewportFit: "cover"` is no longer in the guide's layout.** Leaving it out worked better for a layout with
+  a fixed height, and the app already keeps pages clear of its bars.
+- **Areas that scroll inside a page felt stuck.** The guide recommends letting the page scroll, and gives
+  `overscroll-behavior: contain` for sites that keep them. There is no app setting, because only the site knows
+  which of its areas scroll.
+- **HTTPS for testing:** the recipe is put together from the documentation of Tailscale and Cloudflare, and
+  hasn't been run from start to finish. That iOS refuses the microphone without a reason in `Info.plist` comes
+  from WebKit's source.
+
 ### Pages without the app's bars
 
 - **`header: false` and `fullScreen` are rules**, so a page opens the right way at once. A page that reported

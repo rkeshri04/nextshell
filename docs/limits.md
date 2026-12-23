@@ -16,7 +16,10 @@ These apply to version 0.1.
 - **Swiping a sheet down loses what was typed**, without a warning.
 - A page that has to load again, because iOS ended it or too many were open, loses what was typed and
   its history within the page. It returns to the same address and scroll position.
-- Only the page's own scrolling is restored, not that of boxes inside it.
+- Only the page's own scrolling is restored, not that of boxes inside it. Such boxes can also
+  [feel stuck](existing-app.md#areas-that-scroll-inside-the-page).
+- At an `http://` address there is no microphone, speech recognition, `crypto.randomUUID()` or Web Locks. This
+  only matters for testing. [Use HTTPS](iphone.md#test-over-https).
 - A connection that drops halfway through a page isn't detected, so the page can stay incomplete. No
   connection, a server error, and a page that takes over 30 seconds do show an error screen.
 - Only links and `router.push()` from `@nextshell/web` open a screen.
@@ -38,7 +41,7 @@ These apply to version 0.1.
 - When you swipe back from a full-screen page, the tab bar comes back once the swipe has finished.
 - iOS ignores `background` on the splash screen itself, unless the splash screen has an image.
 - With the phone on its side, a site has to keep clear of the camera itself, with
-  `env(safe-area-inset-left)` and `env(safe-area-inset-right)`.
+  `env(safe-area-inset-left)` and `env(safe-area-inset-right)`. These need `viewportFit: "cover"`.
 - Tab and header icons are SF Symbols, which only iOS has.
 
 ## Not included

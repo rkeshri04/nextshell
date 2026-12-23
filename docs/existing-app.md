@@ -40,7 +40,6 @@ import type { ReactNode } from "react";
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  viewportFit: "cover",
   colorScheme: "light dark", // Leave this out if the site has no dark mode.
 };
 
@@ -57,6 +56,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   );
 }
 ```
+
+If your site already sets `viewportFit`, see [which value to use](#viewportfit).
 
 If the site has a Content Security Policy with nonces, pass the nonce on: `<NativeScript nonce={nonce} />`.
 With the setup from [Next.js's guide](https://nextjs.org/docs/app/guides/content-security-policy) it comes
@@ -216,7 +217,61 @@ command again when it changes. If you switch between a local and a public addres
 `npx expo prebuild --clean --platform ios` before it, which updates the app's network permissions. It
 also clears any changes you made in Xcode.
 
-## 5. Make it feel native
+The microphone, speech recognition, `crypto.randomUUID()` and Web Locks don't work at an `http://` address.
+If your site uses them, [test over HTTPS](iphone.md#test-over-https).
+
+## 5. Check the layout
+
+The app already keeps pages clear of the status bar, the header and the tab bar. Two things in a site's own
+layout can get in the way.
+
+### viewportFit
+
+Leave `viewportFit: "cover"` out, unless your CSS uses `env(safe-area-inset-*)`.
+
+- **Without it**, the browser keeps the page inside the safe area itself. This suits most sites, and worked
+  better for a layout with a fixed height, such as `100dvh` with a bar at the bottom.
+- **With it**, the page may use the whole screen, and your CSS has to keep clear of the camera and the home
+  indicator. Without `cover`, those `env()` values are always 0. The demo uses it, for its rows to reach both
+  edges with the phone on its side.
+
+It also changes the site in Safari, so check both after changing it.
+
+### Areas that scroll inside the page
+
+Many web apps have a fixed height and scroll an area inside it. In the app that can feel stuck: a drag that
+starts at the end of the area can move the page around it instead. You have two choices.
+
+**Let the page itself scroll.** This feels most native, and we recommend it. Only then does the app also
+[restore the scroll position](limits.md#pages) after it had to reload a page. You can do it in the app only:
+
+```html
+<!-- Before: <div class="flex h-dvh flex-col overflow-hidden"> -->
+<div class="flex h-dvh flex-col overflow-hidden native:h-auto native:min-h-dvh native:overflow-visible">
+  <!-- Before: <main class="flex-1 overflow-y-auto"> -->
+  <main class="flex-1 overflow-y-auto native:overflow-visible">…</main>
+  <!-- Stays in view while the page scrolls -->
+  <footer class="native:sticky native:bottom-0">…</footer>
+</div>
+```
+
+Undo the height and `overflow` on every element around the content, including `html` and `body`. One that is
+left keeps the page from scrolling. Code that scrolls the area, such as a chat that jumps to the last
+message, has to scroll `window` instead.
+
+**Keep the area.** This suits a page with several that scroll separately, such as columns side by side. Stop
+their drags from moving the page:
+
+```css
+.scroll-area {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+```
+
+An area too short to scroll may still pass its drags on.
+
+## 6. Make it feel native
 
 Each of these is optional.
 
@@ -296,7 +351,7 @@ router.push("/checkout/payment", { samePage: true });
 **Set `background`** in `shell.config.ts` if your pages aren't plain white or black. Otherwise they
 flash as they open. The app uses it until the first page has reported its colors.
 
-## 6. If people sign in
+## 7. If people sign in
 
 Tell the app whether someone is signed in, with `<NativeSession>`. The simplest way is to put it on the
 pages themselves:

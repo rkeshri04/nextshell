@@ -187,6 +187,13 @@ Options, built on 23 December 2026 and not yet tried by hand:
 - [x] A `broadcast` that can skip the page that sent it
 - [ ] Try them on the iPhone, including a custom tab bar
 
+Written down in the guides:
+
+- [x] When to use `viewportFit: "cover"`
+- [x] Areas that scroll inside a page: let the page scroll, or keep them
+- [x] Testing over HTTPS, for the microphone, speech recognition, `crypto.randomUUID()` and Web Locks
+- [ ] Follow the HTTPS recipe once from start to finish
+
 **Done when:** the product works in the app without workarounds.
 
 ## Every milestone
