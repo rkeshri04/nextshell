@@ -7,9 +7,10 @@ import {
   type WebToNative,
 } from "@nextshell/protocol";
 import { type Ref, useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from "react";
-import { ActivityIndicator, Linking, StyleSheet, View } from "react-native";
+import { Linking, StyleSheet, View } from "react-native";
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from "react-native-webview";
 import { isSameSite } from "./config";
+import { Skeleton } from "./skeleton";
 import type { Place } from "./stacks";
 
 /**
@@ -52,8 +53,24 @@ const DISABLE_TEXT_SELECTION = `(() => {
 const DOCUMENT_STARTED = "nextshell:document-started";
 const REPORT_DOCUMENT = `window.ReactNativeWebView.postMessage("${DOCUMENT_STARTED}");true;`;
 
-/** Most pages show sooner, and a spinner that only flashes makes them feel slower. */
-const SPINNER_DELAY_MS = 1000;
+/** Sent once the document's first text or image is on the screen. */
+const DOCUMENT_PAINTED = "nextshell:document-painted";
+/** A page without any text or image never reports a paint, so it counts as painted after a while. */
+const REPORT_PAINT = `(() => {
+  let isReported = false;
+  const report = () => {
+    if (isReported) return;
+    isReported = true;
+    window.ReactNativeWebView.postMessage("${DOCUMENT_PAINTED}");
+  };
+  new PerformanceObserver((list) => {
+    if (list.getEntriesByName("first-contentful-paint").length > 0) report();
+  }).observe({ type: "paint", buffered: true });
+  addEventListener("load", () => setTimeout(report, 1000));
+})();true;`;
+
+/** Most pages open sooner, and a skeleton that only flashes makes them feel slower. */
+const SKELETON_DELAY_MS = 100;
 const TIMEOUT_MS = 30_000;
 /** How long a server error gets to show the site's own error page, which has to hydrate first. */
 const ERROR_PAGE_MS = 1000;
@@ -61,6 +78,7 @@ const ERROR_PAGE_MS = 1000;
 export type WebPageHandle = {
   /** Messages sent before the page has hydrated are queued. */
   send(message: NativeToWeb): void;
+  /** The page has painted and can receive messages. */
   isReady(): boolean;
   /** Goes back within the page, such as after a query change. Returns false if it can't. */
   goBack(): boolean;
@@ -73,11 +91,11 @@ type Props = {
   /** Only the first value is used. Later navigation goes through `send`. */
   initialUrl: string;
   backgroundColor: string;
-  /** Hides the page behind a plain background. */
+  /** Hides the page behind a skeleton. */
   isCovered?: boolean;
   onMessage(message: WebToNative): void;
-  /** A new document replaced the last one, so whatever covered it is out of date. */
-  onDocument(): void;
+  /** A new document has painted, so whatever covered the last one is out of date. */
+  onPainted(): void;
   /** The page couldn't load, or took too long. */
   onFail(): void;
   /** The system ended the webview's process, usually to free memory. */
@@ -90,20 +108,21 @@ export function WebPage({
   backgroundColor,
   isCovered = false,
   onMessage,
-  onDocument,
+  onPainted,
   onFail,
   onKilled,
 }: Props) {
   const webView = useRef<WebView<object>>(null);
   const source = useRef({ uri: initialUrl }).current;
   const ready = useRef(false);
+  const painted = useRef(false);
   const queue = useRef<NativeToWeb[]>([]);
   const location = useRef({ url: initialUrl, canGoBack: false });
   const scrollY = useRef(0);
   const errorPageTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Outside the window a webview waits before it starts to load, and that shouldn't count.
   const [firstLoad, setFirstLoad] = useState<"waiting" | "loading" | "done">("waiting");
-  const [isSlow, setIsSlow] = useState(false);
+  const [hasSkeleton, setHasSkeleton] = useState(false);
   const [hasServerError, setHasServerError] = useState(false);
   const isBlank = isCovered || firstLoad === "loading" || hasServerError;
 
@@ -117,7 +136,7 @@ export function WebPage({
       if (ready.current) inject(message);
       else queue.current.push(message);
     },
-    isReady: () => ready.current,
+    isReady: () => ready.current && painted.current,
     goBack() {
       const { canGoBack } = location.current;
       if (canGoBack) webView.current?.goBack();
@@ -129,12 +148,12 @@ export function WebPage({
   const handleTimeout = useEffectEvent(onFail);
   useEffect(() => {
     if (!isBlank) return;
-    const spinner = setTimeout(() => setIsSlow(true), SPINNER_DELAY_MS);
+    const skeleton = setTimeout(() => setHasSkeleton(true), SKELETON_DELAY_MS);
     const timeout = setTimeout(handleTimeout, TIMEOUT_MS);
     return () => {
-      clearTimeout(spinner);
+      clearTimeout(skeleton);
       clearTimeout(timeout);
-      setIsSlow(false);
+      setHasSkeleton(false);
     };
   }, [isBlank]);
 
@@ -144,9 +163,14 @@ export function WebPage({
     if (!isOwnSite(nativeEvent.url)) return;
     if (nativeEvent.data === DOCUMENT_STARTED) {
       ready.current = false;
+      painted.current = false;
       scrollY.current = 0;
+      return;
+    }
+    if (nativeEvent.data === DOCUMENT_PAINTED) {
+      painted.current = true;
       setFirstLoad("done");
-      onDocument();
+      onPainted();
       return;
     }
     const message = parseWebToNative(nativeEvent.data);
@@ -198,10 +222,10 @@ export function WebPage({
         onRenderProcessGone={onKilled} // Android
         applicationNameForUserAgent={`${USER_AGENT_TOKEN}/${PROTOCOL_VERSION}`}
         injectedJavaScriptBeforeContentLoaded={
-          REPORT_DOCUMENT + DISABLE_ZOOM + DISABLE_TEXT_SELECTION
+          REPORT_DOCUMENT + REPORT_PAINT + DISABLE_ZOOM + DISABLE_TEXT_SELECTION
         }
         setBuiltInZoomControls={false} // Android
-        // Lets the page scroll clear of the tab bar without any CSS from the site.
+        // Lets a page in a sheet scroll clear of the home indicator without any CSS from the site.
         contentInsetAdjustmentBehavior="automatic"
         // Native apps have no bar with arrows and a ✓ above the keyboard. `NativeProvider` closes the
         // keyboard instead, on a tap outside the field or a drag down.
@@ -211,15 +235,12 @@ export function WebPage({
         style={[styles.fill, { backgroundColor }]}
       />
       {isBlank && (
-        <View style={[StyleSheet.absoluteFill, styles.cover, { backgroundColor }]}>
-          {isSlow && <ActivityIndicator />}
+        <View style={[StyleSheet.absoluteFill, { backgroundColor }]}>
+          {hasSkeleton && <Skeleton />}
         </View>
       )}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  cover: { alignItems: "center", justifyContent: "center" },
-});
+const styles = StyleSheet.create({ fill: { flex: 1 } });

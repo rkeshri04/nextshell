@@ -44,6 +44,12 @@ test("a broadcast goes both ways, with or without data", () => {
   }
 });
 
+test("a session is either signed in or signed out", () => {
+  expect(parseWebToNative({ type: "session", signedIn: false })).not.toBeNull();
+  expect(parseWebToNative({ type: "session" })).toBeNull();
+  expect(parseWebToNative({ type: "session", signedIn: "yes" })).toBeNull();
+});
+
 test("only known haptics are accepted", () => {
   expect(parseWebToNative({ type: "haptic", style: "success" })).not.toBeNull();
   expect(parseWebToNative({ type: "haptic", style: "toString" })).toBeNull();

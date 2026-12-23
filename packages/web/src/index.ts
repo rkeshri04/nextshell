@@ -5,5 +5,6 @@ export { NativeHeader } from "./header";
 export { Link } from "./link";
 export { NativeProvider } from "./provider";
 export { NativeScript } from "./script";
+export { NativeSession } from "./session";
 export { useNative } from "./use-native";
 export { useRouter } from "./use-router";

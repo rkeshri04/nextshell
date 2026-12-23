@@ -5,8 +5,11 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useTransition } from "react";
 import { isNative, onNativeMessage, postToNative } from "./bridge";
 import { closeKeyboardOnTouch } from "./keyboard";
+import { afterPaint } from "./paint";
 import { trackPresses } from "./presses";
 import { restoreScroll, trackScroll } from "./scroll";
+
+const reportOpened = () => afterPaint(() => postToNative({ type: "opened" }));
 
 export function NativeProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -18,16 +21,14 @@ export function NativeProvider({ children }: { children: ReactNode }) {
       // `replace`, so there is no way back to the page this webview was on before.
       if (message.type === "open") startOpening(() => router.replace(message.path));
       if (message.type === "prefetch") router.prefetch(message.path);
-      if (message.type === "scroll") {
-        restoreScroll(message.y, () => postToNative({ type: "opened" }));
-      }
+      if (message.type === "scroll") restoreScroll(message.y, reportOpened);
     });
     postToNative({ type: "ready", protocol: PROTOCOL_VERSION });
     return unsubscribe;
   }, [router]);
 
   useEffect(() => {
-    if (wasOpening.current && !isOpening) postToNative({ type: "opened" });
+    if (wasOpening.current && !isOpening) reportOpened();
     wasOpening.current = isOpening;
   }, [isOpening]);
 

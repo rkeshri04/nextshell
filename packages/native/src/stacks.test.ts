@@ -9,6 +9,8 @@ import {
   loadNearbyPages,
   popToFirstPage,
   pushPage,
+  reloadOtherPages,
+  resetTabs,
   type Stacks,
   unloadDistantPages,
   updatePage,
@@ -115,4 +117,25 @@ test("closing sheets leaves the pages below them", () => {
   expect(ids(closeSheets(open, 0))).toEqual(ids(stacks));
   expect(ids(closeSheets(open, 1))).toEqual(ids(open));
   expect(ids(closeSheets(stacks, 0))).toEqual(ids(stacks));
+});
+
+test("signing out closes every page, and only the first tab loads", () => {
+  const reset = resetTabs(loaded, "https://shop.example/");
+  expect(ids(reset)).toEqual([[0], [1]]);
+  expect(find(reset, 0)).toMatchObject({ startUrl: "https://shop.example/", loads: 1 });
+  expect(find(reset, 1)).toMatchObject({ startUrl: undefined, loads: 1 });
+});
+
+test("signing in keeps the page it happened on and reloads the ones below it", () => {
+  const reloaded = reloadOtherPages(failPage(loaded, 3, {}), 4);
+  expect(ids(reloaded)).toEqual(ids(loaded));
+  expect(find(reloaded, 4)).toBe(find(loaded, 4));
+  expect(unloadedIds(reloaded)).toEqual([0, 2, 3]);
+  expect(find(reloaded, 3)?.hasFailed).toBe(false);
+  // The other tab starts again, and loads when it is needed.
+  expect(find(reloaded, 1)).toMatchObject({ startUrl: undefined, loads: 1 });
+});
+
+test("signing in on another tab closes the pages of this one", () => {
+  expect(ids(reloadOtherPages(loaded, 1))).toEqual([[0], [1]]);
 });

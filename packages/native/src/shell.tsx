@@ -5,7 +5,6 @@ import {
   AppState,
   BackHandler,
   type NativeSyntheticEvent,
-  Platform,
   StyleSheet,
   useColorScheme,
   View,
@@ -33,6 +32,8 @@ import {
   type Page,
   popToFirstPage,
   pushPage,
+  reloadOtherPages,
+  resetTabs,
   type Stacks,
   unloadDistantPages,
   updatePage,
@@ -51,6 +52,7 @@ export function Shell({ config }: { config: ShellConfig }) {
   const navigation = useNavigation();
   const webPages = useRef(new Map<number, WebPageHandle>()).current;
   const nextId = useRef(tabs.length);
+  const tabUrl = (index: number) => new URL(tabs[index]?.path ?? "/", url).href;
 
   const [stacks, setStacks] = useState<Stacks>(() =>
     tabs.map(({ path, title }, i) => [
@@ -86,6 +88,10 @@ export function Shell({ config }: { config: ShellConfig }) {
     setSpareState(page);
   };
 
+  /** Undefined until the site says so with `<NativeSession>`. Many sites have no accounts. */
+  const [isSignedIn, setIsSignedIn] = useState<boolean>();
+  const latestIsSignedIn = useRef(isSignedIn);
+
   /** The native tab bar owns the selection. `baseProvenance` is the last change it reported. */
   const [selection, setSelection] = useState<TabsHostNavStateRequest>({
     selectedScreenKey: tabs[0].path,
@@ -97,6 +103,11 @@ export function Shell({ config }: { config: ShellConfig }) {
   function showTab(index: number) {
     latestTab.current = index;
     change((all) => all);
+  }
+
+  function selectTab(index: number) {
+    showTab(index);
+    setSelection((last) => ({ ...last, selectedScreenKey: tabs[index]?.path ?? "" }));
   }
 
   /** Goes back within the page, or closes it. Returns false on a tab's first page. */
@@ -122,24 +133,41 @@ export function Shell({ config }: { config: ShellConfig }) {
     }, [goBack, selectedIndex]),
   );
 
-  /** Loads a tab's first page, unless it has been loaded before. */
-  function visitTab(index: number, startUrl: string) {
+  /** Moves a tab's first page to its screen, and loads it if that hasn't happened in advance. */
+  function visitTab(index: number, startUrl = tabUrl(index)) {
     const first = latest.current[index]?.[0];
-    if (first && !first.startUrl) change((all) => updatePage(all, first.id, { startUrl }));
+    if (!first || (first.startUrl && !first.isInBackground)) return;
+    change((all) =>
+      updatePage(all, first.id, {
+        startUrl: first.startUrl ?? startUrl,
+        isInBackground: false,
+        // Nobody saw it fail, so it tries again.
+        hasFailed: false,
+      }),
+    );
+  }
+
+  /** One at a time, so the page the user is looking at stays quick. */
+  function preloadNextTab() {
+    // Signed out, a tab would only load the sign-in page.
+    if (latestIsSignedIn.current === false) return;
+    const index = latest.current.findIndex(([first]) => !first?.startUrl);
+    if (index === -1) return;
+    change((all) => updatePage(all, index, { startUrl: tabUrl(index), isInBackground: true }));
   }
 
   function handleTabSelected({ nativeEvent }: NativeSyntheticEvent<TabSelectedEvent>) {
     const { selectedScreenKey, provenance } = nativeEvent;
     setSelection({ selectedScreenKey, baseProvenance: provenance });
     const index = tabs.findIndex(({ path }) => path === selectedScreenKey);
-    visitTab(index, new URL(selectedScreenKey, url).href);
+    visitTab(index);
     showTab(index);
   }
 
   /** The spare waits on the first tab's page. A link there opens the tab, so no screen needs it. */
   function prepareSpare() {
     if (latestSpare.current) return;
-    setSpare(createPage(nextId.current++, "", new URL(tabs[0].path, url).href));
+    setSpare(createPage(nextId.current++, "", tabUrl(0)));
   }
 
   // Also hidden as soon as the first page is ready or has failed.
@@ -200,6 +228,25 @@ export function Shell({ config }: { config: ShellConfig }) {
     }
   }
 
+  /** Pages from before signing in or out could show the wrong account, so none of them stay. */
+  function handleSession(id: number, signedIn: boolean) {
+    const before = latestIsSignedIn.current;
+    if (signedIn === before) return;
+    latestIsSignedIn.current = signedIn;
+    setIsSignedIn(signedIn);
+    if (before === undefined) return;
+    setSpare(undefined);
+    if (signedIn) {
+      change((all) => reloadOtherPages(all, id));
+      visitTab(latestTab.current);
+      prepareSpare();
+    } else {
+      if (router.canDismiss()) router.dismissAll();
+      change((all) => resetTabs(all, tabUrl(0)));
+      selectTab(0);
+    }
+  }
+
   function handleMessage(id: number, message: WebToNative) {
     switch (message.type) {
       case "ready": {
@@ -207,8 +254,9 @@ export function Shell({ config }: { config: ShellConfig }) {
         const y = findPage(id)?.scrollY;
         if (y !== undefined) webPages.get(id)?.send({ type: "scroll", y });
         if (id === 0) SplashScreen.hide();
-        // Later spares wait until a screen has finished sliding in.
-        if (id < tabs.length) prepareSpare();
+        // First the spare, then the other tabs. Later spares wait until a screen has slid in.
+        if (id === latestTab.current && !latestSpare.current) prepareSpare();
+        else preloadNextTab();
         return;
       }
       case "opened":
@@ -233,6 +281,8 @@ export function Shell({ config }: { config: ShellConfig }) {
         const { title, actions } = message;
         return change((all) => updatePage(all, id, { header: { title, actions } }));
       }
+      case "session":
+        return handleSession(id, message.signedIn);
       case "haptic":
         return playHaptic(message.style);
       case "broadcast": {
@@ -243,7 +293,7 @@ export function Shell({ config }: { config: ShellConfig }) {
   }
 
   /** Also happens when Next.js fell back to loading the whole page, which never reports `opened`. */
-  function handleDocument(id: number) {
+  function handlePainted(id: number) {
     const page = findPage(id);
     if (page?.isCovered && page.scrollY === undefined) {
       change((all) => updatePage(all, id, { isCovered: false }));
@@ -279,8 +329,7 @@ export function Shell({ config }: { config: ShellConfig }) {
       change((all) => updatePage(all, index, { startUrl: target, scrollY: undefined }));
     }
     change((all) => popToFirstPage(all, index));
-    showTab(index);
-    setSelection((last) => ({ ...last, selectedScreenKey: tabs[index]?.path ?? "" }));
+    selectTab(index);
   }
 
   const renderWebPage = (page: Page) =>
@@ -298,33 +347,33 @@ export function Shell({ config }: { config: ShellConfig }) {
         backgroundColor={backgroundColor}
         isCovered={page.isCovered}
         onMessage={(message) => handleMessage(page.id, message)}
-        onDocument={() => handleDocument(page.id)}
+        onPainted={() => handlePainted(page.id)}
         onFail={() => handleFail(page.id)}
         onKilled={() => handleKilled(page.id)}
       />
     );
 
-  function renderScreenContent(page: Page, depth: number, isTop: boolean) {
+  function renderScreenContent(page: Page, isTop: boolean) {
     if (page.hasFailed) {
       const retry = () => change((all) => updatePage(all, page.id, { hasFailed: false }));
       return <ErrorScreen onRetry={retry} />;
     }
-    if (depth === 0) return renderWebPage(page);
-    // A page that loads again below another one stays behind the tabs until it is ready, because its
-    // screen is outside the window and nothing would load there.
-    return (isTop || !page.isCovered) && <PortalHost name={String(page.id)} style={styles.fill} />;
+    // A page that loads in another tab or below another page stays behind the tabs until it is
+    // ready, because its screen is outside the window and nothing would load there.
+    const isInScreen = !page.isInBackground && (isTop || !page.isCovered);
+    return isInScreen && <PortalHost name={String(page.id)} style={styles.fill} />;
   }
 
-  const openedPages = stacks.flatMap((stack) => stack.slice(1));
+  const pages = stacks.flat();
   // In the order they were created, so a webview keeps its place when it becomes a screen.
-  const portals = (spare ? [...openedPages, spare] : openedPages).sort((a, b) => a.id - b.id);
+  const portals = (spare ? [...pages, spare] : pages).sort((a, b) => a.id - b.id);
 
   return (
     <PortalProvider>
       {/* Each page has its own header. */}
       <Stack.Screen options={{ headerShown: false }} />
-      {/* The spare loads here, behind the tabs. Outside the window it wouldn't load on iOS. Once a
-          screen has a host with its ID, the live webview moves there. */}
+      {/* Webviews load here, behind the tabs. Outside the window they wouldn't load on iOS. Once a
+          screen has a host with a page's ID, the live webview moves there. */}
       <SafeAreaView
         // Below the status bar, as in a screen. Otherwise the page would shift when it moves.
         edges={{ top: true }}
@@ -343,6 +392,7 @@ export function Shell({ config }: { config: ShellConfig }) {
         navStateRequest={selection}
         // Without this, a late update from here could undo a tab the user has just tapped.
         rejectStaleNavStateUpdates
+        tabBarHidden={isSignedIn === false}
         onTabSelected={handleTabSelected}
       >
         {tabs.map(({ title, path, icon }, index) => (
@@ -352,8 +402,9 @@ export function Shell({ config }: { config: ShellConfig }) {
             title={title}
             ios={{ icon: { type: "sfSymbol", name: icon } }}
           >
-            {/* On iOS the page scrolls behind the tab bar and the webview adds the space itself. */}
-            <SafeAreaView edges={{ bottom: Platform.OS === "android" }}>
+            {/* Pages end above the tab bar. If they went on behind it, iOS would only add space to
+                those that scroll, and the bar would cover the end of a page that fills the screen. */}
+            <SafeAreaView edges={{ bottom: true }} style={{ backgroundColor }}>
               <ScreenStack style={styles.fill} nativeContainerStyle={{ backgroundColor }}>
                 {stacks[index]?.map((page, depth, stack) => (
                   <PageScreen
@@ -364,7 +415,7 @@ export function Shell({ config }: { config: ShellConfig }) {
                     onAppear={depth > 0 ? prepareSpare : undefined}
                     onClose={(count) => change((all) => closePage(all, page.id, count))}
                   >
-                    {renderScreenContent(page, depth, depth === stack.length - 1)}
+                    {renderScreenContent(page, depth === stack.length - 1)}
                   </PageScreen>
                 ))}
               </ScreenStack>

@@ -1,6 +1,7 @@
 "use client";
 
 import { Link, useNative } from "@nextshell/web";
+import { signOut } from "../login/actions";
 
 const settings = [
   "Notifications",
@@ -43,6 +44,11 @@ export default function SettingsPage() {
           <Link className="row" href="/debug">
             Debug
           </Link>
+        </li>
+        <li>
+          <button type="button" className="row" onClick={() => signOut()}>
+            Sign out
+          </button>
         </li>
         <li className="row">
           Opened in

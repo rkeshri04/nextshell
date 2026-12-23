@@ -28,7 +28,7 @@ export type WebToNative =
   | { type: "navigate"; path: string; title?: string }
   /** A finger landed on a link, so the app can get the page ready. */
   | { type: "prefetch"; path: string }
-  /** The page asked for with `open`, or the position asked for with `scroll`, is showing. */
+  /** The page asked for with `open`, or the position asked for with `scroll`, has painted. */
   | { type: "opened" }
   /** The page has scrolled and come to rest, so the app can return here if it reloads the page. */
   | { type: "scroll"; y: number }
@@ -36,6 +36,8 @@ export type WebToNative =
   | { type: "back" }
   /** What the page's native header shows. Without a title, it shows the link's or the tab's. */
   | { type: "header"; title?: string; actions: HeaderAction[] }
+  /** Whether someone is signed in to the site. */
+  | { type: "session"; signedIn: boolean }
   /** Something changed that other open pages may show. The app passes it on to them. */
   | { type: "broadcast"; name: string; data?: unknown }
   | { type: "haptic"; style: HapticStyle };
@@ -56,6 +58,7 @@ type Check = (value: unknown) => boolean;
 
 const string: Check = (v) => typeof v === "string";
 const number: Check = (v) => typeof v === "number" && Number.isFinite(v);
+const boolean: Check = (v) => typeof v === "boolean";
 const anything: Check = () => true;
 const hapticStyle: Check = (v) => HAPTIC_STYLES.includes(v as HapticStyle);
 const optionalString: Check = (v) => v === undefined || string(v);
@@ -76,6 +79,7 @@ const webToNative: Schema<WebToNative> = {
   scroll: { y: number },
   back: {},
   header: { title: optionalString, actions: headerActions },
+  session: { signedIn: boolean },
   broadcast: { name: string, data: anything },
   haptic: { style: hapticStyle },
 };

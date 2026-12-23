@@ -99,6 +99,14 @@ html:not([data-native]) :is(a, button).row:active,
   font-size: 17px;
   appearance: none;
 }
+.button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--text);
+  color: var(--bg);
+  font: inherit;
+}
 .bone {
   height: 20px;
   border-radius: 6px;

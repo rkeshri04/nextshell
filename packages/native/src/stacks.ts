@@ -2,7 +2,7 @@ import type { HeaderAction } from "@nextshell/protocol";
 
 export type Page = {
   id: number;
-  /** The address to load. A tab's first page has none until the tab is visited. */
+  /** The address to load. A tab's first page has none until it is loaded in advance. */
   startUrl?: string;
   /** Shown until the page sets its own title, and again when it stops setting one. */
   title: string;
@@ -10,7 +10,9 @@ export type Page = {
   header: { title?: string; actions: HeaderAction[] };
   /** Shown as a sheet over everything, including the tabs. */
   isSheet?: boolean;
-  /** Hidden behind a plain background, because the webview isn't showing the right thing yet. */
+  /** Loaded in advance, behind the tabs. It moves to its screen when its tab is first visited. */
+  isInBackground?: boolean;
+  /** Hidden behind a skeleton, because the webview isn't showing the right thing yet. */
   isCovered?: boolean;
   /** The page has no webview for now. It gets a new one when it is about to be seen. */
   isUnloaded?: boolean;
@@ -63,6 +65,24 @@ export function closePage(stacks: Stacks, id: number, count = 1): Stacks {
 /** Closes everything above a tab's first page. */
 export const popToFirstPage = (stacks: Stacks, tab: number): Stacks =>
   stacks.map((stack, i) => (i === tab ? stack.slice(0, 1) : stack));
+
+/** Closes every page and empties the tabs. Only the first tab gets an address to load. */
+export const resetTabs = (stacks: Stacks, startUrl: string): Stacks =>
+  stacks.map((stack, tab) => emptyTab(stack, tab === 0 ? startUrl : undefined));
+
+/** Replaces the webview of every page but this one. Other tabs start again at their first page. */
+export const reloadOtherPages = (stacks: Stacks, id: number): Stacks =>
+  stacks.map((stack) =>
+    stack.some((page) => page.id === id)
+      ? stack.map((page) => (page.id === id ? page : { ...unload(page, {}), hasFailed: false }))
+      : emptyTab(stack),
+  );
+
+/** Keeps only the first page, and counts a load so that it can't get its old webview back. */
+const emptyTab = (stack: Page[], startUrl?: string): Page[] =>
+  stack
+    .slice(0, 1)
+    .map(({ id, title, loads }) => ({ ...createPage(id, title, startUrl), loads: loads + 1 }));
 
 /** Closes the sheets on top of a tab, because a page can only be pushed below them. */
 export const closeSheets = (stacks: Stacks, tab: number): Stacks =>

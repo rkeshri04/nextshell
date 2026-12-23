@@ -251,3 +251,40 @@ test("inside the app, a row is highlighted by a press but not by a scroll", asyn
   await expect(row).not.toHaveAttribute("data-pressed");
   await context.close();
 });
+
+test("inside the app, signing out and in tells the app", async ({ browser }) => {
+  const context = await browser.newContext({ userAgent: "Test NextShell/1", hasTouch: true });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    const sent: string[] = [];
+    Object.assign(window, {
+      sent,
+      ReactNativeWebView: { postMessage: (m: string) => sent.push(m) },
+    });
+  });
+  const sent = () =>
+    page.evaluate(() => (window as unknown as { sent: string[] }).sent.map((m) => JSON.parse(m)));
+
+  // The app has to know before it shows the first page, so before `ready`.
+  await page.goto("/");
+  await expect.poll(sent).toContainEqual({ type: "ready", protocol: 1 });
+  const types = (await sent()).map(({ type }) => type);
+  expect(types.indexOf("session")).toBeGreaterThanOrEqual(0);
+  expect(types.indexOf("session")).toBeLessThan(types.indexOf("ready"));
+  expect(await sent()).toContainEqual({ type: "session", signedIn: true });
+
+  await page.goto("/settings");
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Sign out" }).tap();
+  await expect(page).toHaveURL("/login");
+  await expect.poll(sent).toContainEqual({ type: "session", signedIn: false });
+
+  // What the app loads next, after closing everything.
+  await page.goto("/");
+  await expect(page).toHaveURL("/login");
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Sign in" }).tap();
+  await expect(page).toHaveURL("/");
+  await expect.poll(sent).toContainEqual({ type: "session", signedIn: true });
+  await context.close();
+});
