@@ -554,7 +554,8 @@ change, sign-out, closing the app, battery and heat.
 
 ## Live Activities
 
-Phase 1 of [the Dynamic Island and Lock Screen](plans/live-activity.md), built on 23 December 2026.
+Both phases of [the Dynamic Island and Lock Screen](plans/live-activity.md), built on 23 December 2026. Phase 2 is
+under [Buttons and images](#buttons-and-images).
 
 ### Decisions
 
@@ -612,7 +613,7 @@ Phase 2, built on 23 December 2026. How to use it is in [live-activity.md](live-
   didn't. The `press` event has the error.
 - **An action can end the activity.** Otherwise "Recording stopped" would stay until a page wakes up.
 - **Speech's `stop` keeps the app awake** until the last words are in. The microphone is off by then, and iOS could
-  suspend the app. One line of Swift, the same call as after an interruption.
+  suspend the app. In Swift this is one more call, to what already keeps it awake after an interruption.
 - **An image is a full address, of any site**, because many sites keep theirs elsewhere. The plugin doesn't know
   the site's own address either.
 - **Images are stored under short names, with their folder once** in the activity. The full path of a file takes
@@ -636,9 +637,14 @@ Tested on 23 December 2026:
   tap for another page stays in the app, and stopping on the page ends the activity.
 - The demo app builds in Release, with both parts signed for the app group, and is installed on the iPhone 14 Pro.
 
-**Not tested on the iPhone:** all of phase 2. So whether a locked phone stops a recording and shows it, whether the
-last words are complete then, whether images show and at which sizes, failed downloads, and a tap while the app is
-closed.
+By hand on the iPhone, the same day, phase 2 was reported to work: stopping a recording from the Lock Screen, the page
+and the last words afterwards, and the image in the baking activity.
+
+**Not reported separately:** larger images and the pixel limit, failed downloads, a button whose call fails, a tap while
+the app is closed, and sign-out during a call or a download. Apart from the pixel limit and the closed app, unit tests
+cover these.
+
+**Known gap in the demo:** muting a recording doesn't change its activity, which still says "Recording" and counts on.
 
 ## Scrolling
 

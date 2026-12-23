@@ -8,10 +8,10 @@ Test results and the reasons behind decisions go in [decisions.md](../decisions.
 
 ## Status
 
-| Phase                                        | Status                             |
-| -------------------------------------------- | ---------------------------------- |
-| 1. A plugin that shows what the site designs | Done                               |
-| 2. Buttons while asleep, images and guides   | Built, but not tried on the iPhone |
+| Phase                                        | Status |
+| -------------------------------------------- | ------ |
+| 1. A plugin that shows what the site designs | Done   |
+| 2. Buttons while asleep, images and guides   | Done   |
 
 ## Decided
 
@@ -65,11 +65,13 @@ locked, a button reaches the page, and a tap opens the right page.
 - [x] The demo's speech page shows its recording in the island, with a button to stop it
 - [x] A guide, `docs/live-activity.md`, and the README, `limits.md` and `existing-app.md`, with
       [how to sign it](../decisions.md#signing-with-a-free-apple-id)
-- [x] What phase 1 showed to be missing: nothing
-- [ ] Tried on the iPhone. [What was built and tested](../decisions.md#buttons-and-images)
+- [x] What phase 1 showed to be missing. Nothing was reported
+- [x] Tried by hand on the iPhone. [What was built and tested](../decisions.md#buttons-and-images)
 
 **Done when:** a recording started in the demo can be stopped from the locked phone, and someone can follow the
 guide with their own site.
+
+**Done on 23 December 2026.** Following the guide with another site hasn't been reported.
 
 ## Risks
 

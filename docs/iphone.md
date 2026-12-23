@@ -140,6 +140,9 @@ one. If you had already built the app, first delete the `ios` folder, which is g
 select the app under **Targets**, and choose your team under **Signing & Capabilities**. Then run the
 command again.
 
+**"… doesn't match the entitlements file's value"**, in an app with the Dynamic Island plugin. Set up both parts of the
+app for [signing](live-activity.md#sign-it), also after each `prebuild --clean`.
+
 **The build works, but the app doesn't open.** The phone was probably locked. Open the app from the home
 screen.
 

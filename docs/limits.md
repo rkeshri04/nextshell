@@ -1,6 +1,6 @@
 # Known limits
 
-These apply to version 0.1.
+These apply to version 0.4.
 
 ## Not tested
 
@@ -67,11 +67,13 @@ These apply to version 0.1.
 
 - Only on iPhones. Without an island, they only show it on the Lock Screen.
 - Designs are made of [native pieces](live-activity.md#pieces), not HTML, and fit in about 3.9 KB.
+- Buttons need iOS 17.
 - iOS ends an activity after 8 hours, and only lets the app start one while it is open.
 - A tap on a button that has to start the app first is probably lost.
 - An activity outlives a closed app, so its timer can go on for something that has stopped.
+- An image can be at most 1 MB and 576,000 pixels. The pixel limit is a guess, because Apple gives no number.
 - Images need a public address, and are kept until the app restarts, even if the site changes them.
-- [What hasn't been tested](decisions.md#live-activities).
+- [What was tested](decisions.md#live-activities), and what wasn't.
 
 ## Not included
 

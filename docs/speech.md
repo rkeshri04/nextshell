@@ -8,7 +8,7 @@ The demo has [a page that uses it](../apps/demo-web/app/speech/page.tsx).
 
 **Recording other people may need their permission.** That depends on where you are, and is up to your site.
 Apple also expects a good reason for recording in the background: let the user start each recording, and show
-that it is running.
+that it is running. [The Dynamic Island plugin](live-activity.md#buttons) can do that, with a button to stop it.
 
 ## Add it to the app
 

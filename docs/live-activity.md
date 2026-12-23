@@ -114,7 +114,7 @@ Moments are milliseconds, as in `Date.now()`. Text, symbols and timers take `siz
 
 ### Buttons
 
-The page is usually asleep when someone taps a button, so the app can act by itself. Say how under `actions`, by
+Buttons need iOS 17. The page is usually asleep when someone taps a button, so the app can act by itself. Say how under `actions`, by
 the button's `id`:
 
 ```ts
@@ -164,7 +164,8 @@ The app downloads an image before the activity shows, because nothing can be loa
 ### Size
 
 iOS allows 4 KB for an activity, and about 3.9 KB of that is yours, with `actions` and everything a button shows
-next. `start` and `update` fail above that. An image's address doesn't count, only a short name for it.
+next. `start` and `update` fail above that. An image's address doesn't count, only a short name
+for it, and once the folder they are all in.
 
 ### Signing out
 
