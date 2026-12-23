@@ -350,3 +350,53 @@ test("inside the app, a page can change its bars, colors and back button", async
   await expect.poll(sent).toContainEqual({ type: "fullScreen", isFullScreen: false });
   await context.close();
 });
+
+test("a browser is offered no plugin", async ({ page }) => {
+  await page.goto("/settings");
+  await expect(page.getByText("A browser")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Battery" })).toBeHidden();
+  await page.goto("/battery");
+  await expect(page.getByText("only be read in the app")).toBeVisible();
+});
+
+test("inside the app, a page calls a plugin and confirms its events", async ({ browser }) => {
+  const context = await browser.newContext({
+    userAgent: "Test NextShell/1 NextShellPlugins/battery",
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    const sent: string[] = [];
+    Object.assign(window, {
+      sent,
+      nextshellKey: "secret",
+      ReactNativeWebView: { postMessage: (m: string) => sent.push(m) },
+    });
+  });
+  const sent = () =>
+    page.evaluate(() => (window as unknown as { sent: string[] }).sent.map((m) => JSON.parse(m)));
+  const receive = (detail: object) =>
+    page.evaluate(
+      (d) => window.dispatchEvent(new CustomEvent("nextshell:message", { detail: d })),
+      detail,
+    );
+  const message = { key: "secret", plugin: "battery" };
+
+  await page.goto("/battery");
+  await expect.poll(sent).toContainEqual({ ...message, type: "listen", event: "change" });
+  await expect.poll(sent).toContainEqual(expect.objectContaining({ type: "call", method: "get" }));
+  const { id } = (await sent()).find(({ type }) => type === "call");
+  await receive({
+    type: "result",
+    plugin: "battery",
+    id,
+    value: { level: 0.8, isCharging: false },
+  });
+  await expect(page.getByText("80%", { exact: true })).toBeVisible();
+
+  const data = { level: 0.75, isCharging: true, at: Date.now() };
+  await receive({ type: "event", plugin: "battery", event: "change", data, seq: 1 });
+  await expect(page.getByRole("listitem")).toContainText("75%, charging");
+  await expect.poll(sent).toContainEqual({ ...message, type: "confirm", seq: 1 });
+  await context.close();
+});

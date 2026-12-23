@@ -1,6 +1,6 @@
 "use client";
 
-import { Link, useNative } from "@nextshell/web";
+import { Link, useNative, usePlugin } from "@nextshell/web";
 import { signOut } from "../login/actions";
 
 const settings = [
@@ -22,6 +22,7 @@ const settings = [
 
 export default function SettingsPage() {
   const native = useNative();
+  const battery = usePlugin("battery");
   return (
     <main>
       <ul className="list">
@@ -40,6 +41,13 @@ export default function SettingsPage() {
             About
           </Link>
         </li>
+        {battery && (
+          <li>
+            <Link className="row" href="/battery">
+              Battery
+            </Link>
+          </li>
+        )}
         <li>
           <Link className="row" href="/debug">
             Debug

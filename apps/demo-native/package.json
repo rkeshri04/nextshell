@@ -10,6 +10,7 @@
   "dependencies": {
     "@nextshell/native": "workspace:*",
     "expo": "~58.1.5",
+    "expo-battery": "~58.0.4",
     "expo-build-properties": "~58.0.0",
     "expo-constants": "~58.0.16",
     "expo-haptics": "~58.0.8",
