@@ -58,6 +58,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 }
 ```
 
+If the site has a Content Security Policy with nonces, pass the nonce on: `<NativeScript nonce={nonce} />`.
+With the setup from [Next.js's guide](https://nextjs.org/docs/app/guides/content-security-policy) it comes
+from `(await headers()).get("x-nonce") ?? undefined`.
+
 Then change where links and the router come from:
 
 ```diff
@@ -265,5 +269,29 @@ html:not([data-native]) .row:active,
 
 **Set `background`** in `shell.config.ts` if your pages aren't plain white or black. Otherwise they
 flash as they open.
+
+## 6. If people sign in
+
+Tell the app whether someone is signed in, with `<NativeSession>`. The simplest way is to put it on the
+pages themselves:
+
+```tsx
+// On the sign-in page
+<NativeSession signedIn={false} />
+
+// On the first page after signing in, and any other page that needs an account
+<NativeSession signedIn />
+```
+
+If your auth library has a hook, one component in the root layout, inside `<NativeProvider>`, works too.
+Pass `undefined` while the hook is still loading.
+
+- **Signed out**, the tabs are hidden.
+- **On signing out**, every open page closes, and the first tab loads its page again. Redirect that page to
+  your sign-in page when there is no session.
+- **On signing in**, the tabs appear, and every page except the current one loads again.
+
+Only report a change once it is complete, so after the session cookie has been set or cleared. The app
+loads pages right away, and they would still see the old session.
 
 Before you ship, read the [known limits](limits.md).

@@ -106,7 +106,8 @@ Everything here comes from `@nextshell/web`, and is safe to use in a normal brow
 | Export                          | In the app                                                                                | In a browser           |
 | ------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------- |
 | `<NativeProvider>`              | Connects the page to the app. Goes around everything in the root layout                   | Does nothing           |
-| `<NativeScript>`                | Sets `data-native` on `<html>` before the page shows. Goes in `<head>`                    | Does nothing           |
+| `<NativeScript>`                | Sets `data-native` on `<html>` before the page shows. Goes in `<head>`. Takes a `nonce`   | Does nothing           |
+| `<NativeSession signedIn>`      | Hides the tabs when signed out, and drops old pages when that changes                     | Does nothing           |
 | `<Link>`                        | Opens a page as a screen. Takes `nativeTitle`, shown while the page loads                 | `next/link`            |
 | `useRouter()`                   | `push()` opens a screen and `back()` closes it. `push()` takes `nativeTitle` as an option | Next.js's `useRouter`  |
 | `<NativeHeader title actions>`  | Sets the header's title and buttons                                                       | Shows nothing          |
@@ -117,6 +118,9 @@ Everything here comes from `@nextshell/web`, and is safe to use in a normal brow
 
 Each header action has a `label`, an `onPress` function and an optional `icon`, which is an SF Symbol.
 Labels must differ from each other.
+
+`<NativeSession>` is for sites with accounts. See
+[how to use it](docs/existing-app.md#6-if-people-sign-in).
 
 ### Styling pages in the app
 

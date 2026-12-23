@@ -6,7 +6,8 @@ These apply to version 0.1.
 
 - **Android.** The code is there, but it has never been built or run.
 - Memory use with many pages open. The app keeps at most about 6 pages alive and reloads the others when
-  you return to them, but 6 is a guess.
+  you return to them, but 6 is a guess. Every tab's first page counts, so with many tabs fewer opened pages
+  stay alive.
 - iOS ending the page that is loaded in advance. The next page should then open in a new webview.
 - iPad.
 
@@ -21,9 +22,12 @@ These apply to version 0.1.
 - Only links and `router.push()` from `@nextshell/web` open a screen.
 - Text can't be selected in the app, except in text fields. A site can allow it with
   `user-select: text`.
-- `<NativeScript>` is an inline script. A strict Content Security Policy has to allow it.
+- `<NativeScript>` is an inline script. A strict Content Security Policy has to allow it, such as through
+  its `nonce` prop.
 - The app loads the first tab's page once more at launch and after each opened page, to have a webview
-  ready. This counts in the site's analytics and server load.
+  ready. It also loads every other tab's first page at launch. This counts in the site's analytics and
+  server load.
+- Pages end above the tab bar, so they don't show through it.
 
 ## The app
 
@@ -35,5 +39,5 @@ These apply to version 0.1.
 
 ## Not included
 
-Login and OAuth, push notifications, a native sidebar, offline pages, audio recording and a command-line
+OAuth in the app, push notifications, a native sidebar, offline pages, audio recording and a command-line
 tool.

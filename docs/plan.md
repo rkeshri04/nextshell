@@ -10,12 +10,13 @@ Test results and the reasons behind decisions are in [decisions.md](decisions.md
 
 ## Status
 
-| Milestone         | Status                             |
-| ----------------- | ---------------------------------- |
-| 1. Prove the idea | Done                               |
-| 2. Core           | Done                               |
-| 3. Feel           | Done                               |
-| 4. Release-ready  | Built, waiting for a check by hand |
+| Milestone         | Status                              |
+| ----------------- | ----------------------------------- |
+| 1. Prove the idea | Done                                |
+| 2. Core           | Done                                |
+| 3. Feel           | Done                                |
+| 4. Release-ready  | Built, waiting for a check by hand  |
+| 5. Real sites     | First half built, not tried by hand |
 
 **Decided on 23 December 2026: every web page opens as a real iOS screen, using a preloaded webview
 (mode C).** This replaces the earlier decision that day to use one webview per tab (mode A). After
@@ -165,6 +166,28 @@ Still open:
 
 **Done when:** following the README from an empty folder ends with the demo on a phone.
 
+## Milestone 5: real sites
+
+Findings from putting an existing product in the app. Version 0.1 assumed a simple site.
+
+Fixes that any real site needs, built on 23 December 2026 and not yet tried by hand:
+
+- [x] `<NativeSession>`: no tabs when signed out, and every tab starts again after signing out
+- [x] The tabs load in advance, and a skeleton stays until the page has painted
+- [x] Pages end above the tab bar, instead of 83 points too low
+- [x] A `nonce` prop on `<NativeScript>`
+- [ ] Try them on the iPhone, with the demo and with the product
+
+Options to add next:
+
+- [ ] `header: false`, and a back button component for the web
+- [ ] Tab bar styling or a slot for a custom one, and full-screen pages
+- [ ] Theme colors reported by the site, so the bars match it
+- [ ] A `samePage` option on `push()`
+- [ ] A `broadcast` that can skip the page that sent it
+
+**Done when:** the product works in the app without workarounds.
+
 ## Every milestone
 
 - Lint, types, unit tests and Playwright browser tests pass
@@ -176,7 +199,7 @@ Still open:
 
 ## Not in version 0.1
 
-Login and OAuth, push notifications, a native sidebar, offline pages, audio recording and a CLI. We
+OAuth, push notifications, a native sidebar, offline pages, audio recording and a CLI. We
 won't build these, but shouldn't block them either.
 
 ## Risks

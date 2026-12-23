@@ -139,9 +139,8 @@ screen.
 
 ### Space for the tab bar
 
-`contentInsetAdjustmentBehavior="automatic"` makes iOS add the space inside the webview's scrolling,
-so sites need no CSS for it. By hand, the last row was clear of the tab bar. On Android a
-`SafeAreaView` ends the page above the bar instead (untested).
+A `SafeAreaView` ends every page above the tab bar, so sites need no CSS for it. Until milestone 5 pages on
+iOS went on behind the bar. [Why that changed](#pages-end-above-the-tab-bar).
 
 ### Native header
 
@@ -183,7 +182,7 @@ scroll restoring a Playwright test.
 - **When a page loads again:** when it is on top of the showing tab or just below. Never while the app
   is in the background, where iOS would soon kill it again.
 - A pushed page that loads below another one waits behind the tabs, like the spare, because webviews
-  don't load outside the window. A tab's first page can't, so it loads when it comes into view.
+  don't load outside the window. Since milestone 5 this includes a tab's first page.
 - **The cap is 6 live pages**, plus the spare. The oldest pages in the middle of a stack go first. Each
   tab's first and top page always stay, so many tabs can go above the cap. Six is a guess, because
   memory hasn't been measured.
@@ -198,7 +197,7 @@ scroll restoring a Playwright test.
   a server error (500 and up). The header and its back button stay.
 - After a server error the site gets 1 second to show its own error page. Below 500, such as for a
   missing page, the site's page is always shown.
-- A page that is still blank after 1 second shows a spinner.
+- A page that is still blank after 0.1 seconds shows a skeleton. It was a spinner until milestone 5.
 - A connection that drops halfway through a page isn't detected, because `react-native-webview` doesn't
   report it.
 
@@ -207,7 +206,7 @@ scroll restoring a Playwright test.
 Tried by hand on the iPhone and approved on 23 December 2026, including the keyboard without its bar.
 
 - **The splash screen** stays until the first page is ready or has failed, for at most 5 seconds. After
-  that an empty page with a spinner shows. It is plain, without a logo, so the app seems to start with
+  that the page's skeleton shows. It is plain, without a logo, so the app seems to start with
   an empty page.
 - `background` in the shell config sets the color shown before a page has drawn itself, for light and
   dark. It defaults to white and black. A site with other colors should set it, or pages flash as they
@@ -280,6 +279,44 @@ On 23 December 2026:
   `xcodebuild` and signed with the demo's bundle ID. Its screens weren't tried by hand.
 - Not tested: setting up a new Apple ID, certificate or iPhone, choosing the iPhone from the list, or a
   build signed with another bundle ID. The guide describes those steps from documentation and experience.
+
+## Milestone 5
+
+From putting an existing product in the app. Built on 23 December 2026. **None of it has been tried on the
+iPhone yet.** Unit tests cover the page logic and the messages, and Playwright signing in and out on the
+site.
+
+### Signing in and out
+
+- The app can't see the site's session, so the site reports it with `<NativeSession signedIn>`. A site that
+  never does keeps its tabs, as before.
+- **Signing out** closes every page, sheet and React Native screen, throws away every webview, and loads the
+  first tab again. Its site redirects to the sign-in page, so the app needs no setting for that address.
+- **Signing in** keeps the page that reported it and reloads the others, which were loaded without an
+  account.
+- The first report after launch only shows or hides the tabs, because nothing on screen is out of date.
+- It is sent before `ready`, when the splash screen goes away, so the tabs shouldn't flash at launch.
+
+### Loading
+
+- **Tabs load in advance**, one at a time, after the first page and the spare. They wait behind the tabs like
+  the spare, and move to their screen on the first visit. Signed out, they aren't loaded.
+- **The cover stays until the page has painted**, not until its document starts. The app listens for WebKit's
+  `first-contentful-paint`. A page without text or images counts as painted 1 second after it has loaded.
+- `opened` is sent 2 animation frames after the page has rendered, or after 200 ms if the webview pauses its
+  frames.
+
+### Pages end above the tab bar
+
+Reported from the product: pushed screens were laid out 83 points too tall, the height of the tab bar.
+
+- From UIKit's documentation and WebKit's source, `automatic` only promises space to pages that scroll. A
+  page made to fill the screen exactly, such as with `100dvh`, doesn't scroll, so it got the full height. This
+  explains the report, but it wasn't measured on the iPhone.
+- `always` would fix those pages, but not elements with `position: fixed`. With `viewport-fit=cover`, a site
+  that uses `env(safe-area-inset-bottom)` would also add the space twice.
+- Ending the whole stack above the bar is right for all of these, and is what Android already did. We give up
+  pages showing through the see-through tab bar of iOS 26.
 
 ## Scrolling
 
