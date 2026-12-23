@@ -6,7 +6,7 @@
   "packageManager": "pnpm@10.11.0",
   "scripts": {
     "build": "tsdown",
-    "packages": "pnpm --filter \"./packages/{web,native,speech}\" exec pnpm pack --pack-destination ../../dist",
+    "packages": "pnpm --filter \"./packages/{web,native,speech,live-activity}\" exec pnpm pack --pack-destination ../../dist",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "lint": "biome check .",
