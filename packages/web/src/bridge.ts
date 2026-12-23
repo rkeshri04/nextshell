@@ -11,6 +11,8 @@ import {
 declare global {
   interface Window {
     ReactNativeWebView?: { postMessage(message: string): void };
+    /** Set by the app in the page itself, for plugin messages. */
+    nextshellKey?: string;
   }
 }
 

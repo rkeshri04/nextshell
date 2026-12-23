@@ -1,4 +1,4 @@
-export type { HapticStyle } from "@nextshell/protocol";
+export type { AnyPluginType, HapticStyle, PluginType } from "@nextshell/protocol";
 export { NativeBackButton } from "./back-button";
 export { NativeBackdrop } from "./backdrop";
 export { broadcast, useBroadcast } from "./broadcast";
@@ -6,10 +6,12 @@ export { NativeFullScreen } from "./full-screen";
 export { haptic } from "./haptic";
 export { NativeHeader } from "./header";
 export { Link } from "./link";
+export { PluginError, type PluginHandle } from "./plugins";
 export { NativeProvider } from "./provider";
 export { NativeScript } from "./script";
 export { NativeSession } from "./session";
 export { NativeSheetHandle } from "./sheet-handle";
 export { NativeTheme } from "./theme";
 export { useNative } from "./use-native";
+export { usePlugin } from "./use-plugin";
 export { useRouter } from "./use-router";

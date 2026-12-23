@@ -7,6 +7,7 @@ import { isNative, onNativeMessage, postToNative } from "./bridge";
 import { setCanGoBack } from "./can-go-back";
 import { closeKeyboardOnTouch, trackKeyboard } from "./keyboard";
 import { afterPaint } from "./paint";
+import { listenAgain } from "./plugins";
 import { trackPresses } from "./presses";
 import { restoreScroll, trackScroll } from "./scroll";
 
@@ -30,9 +31,22 @@ export function NativeProvider({ children }: { children: ReactNode }) {
   }, [router]);
 
   useEffect(() => {
-    if (wasOpening.current && !isOpening) reportOpened();
+    if (wasOpening.current && !isOpening) {
+      reportOpened();
+      // What a component kept from the last page asked for while this one waited in advance.
+      listenAgain();
+    }
     wasOpening.current = isOpening;
   }, [isOpening]);
+
+  useEffect(() => {
+    // Some events may not have arrived while the page was out of sight.
+    const listenWhenVisible = () => {
+      if (document.visibilityState === "visible") listenAgain();
+    };
+    document.addEventListener("visibilitychange", listenWhenVisible);
+    return () => document.removeEventListener("visibilitychange", listenWhenVisible);
+  }, []);
 
   useEffect(() => {
     if (!isNative()) return;
