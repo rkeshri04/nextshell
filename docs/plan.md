@@ -13,7 +13,7 @@ Test results and the reasons behind decisions are in [decisions.md](decisions.md
 | Milestone         | Status      |
 | ----------------- | ----------- |
 | 1. Prove the idea | Done        |
-| 2. Core           | Not started |
+| 2. Core           | In progress |
 | 3. Feel           | Not started |
 | 4. Release-ready  | Not started |
 
@@ -62,28 +62,41 @@ broadcast, and working as an ordinary website.
 
 What we give up: pages change in place instead of sliding in as native screens.
 
-## Milestone 2: core
+## Milestone 2: core (in progress)
 
-- [ ] Remove the experiment: the mode switch, timings, spare webview and `react-native-teleport`
-- [ ] `defineShell` config: name, URL, tabs and rules
-- [ ] Route matching with unit tests
+**Where we are (23 December 2026):** the iPhone app is one webview with a native header. There are no
+tabs yet. Swiping back, the header and turning off zoom were checked by hand on the iPhone and work.
+
+Done:
+
+- [x] Remove the experiment: the mode switch, timings, spare webview and `react-native-teleport`
+- [x] iOS swipe back follows the page history, using Apple's own gesture
+- [x] Native header with a title and back button. The title changes on tap, before the page loads
+- [x] Zoom is off in the app. The site can still be zoomed in a normal browser
+- [x] Links to other sites open in the system browser (not tried on the iPhone)
+- [x] `defineShell` config and route matching, with unit tests. **Not connected to the app yet**
   - The first matching rule wins
-  - A tab's path switches to that tab
+  - A tab's path switches to that tab, even when a rule also matches
   - Other same-site paths default to `push`
-  - Query-only and hash-only changes stay on the page
-  - Other origins open in the system browser
-- [ ] Native tabs, each with one webview created on first visit and then kept alive
-- [ ] Native header with a title and back button. The title changes on tap, before the page loads
-- [ ] iOS swipe back and the Android back button follow the page history
+  - Query-only and hash-only changes stay on the page. The web package handles these itself
+
+Next, in this order:
+
+- [ ] Connect the `defineShell` config to the app. It still uses a fixed URL and the title "Orders"
+- [ ] Native tabs, each with one webview created on first visit and then kept alive. Build them from
+      the config with `react-native-screens`, because Expo's `NativeTabs` needs a file for every tab
 - [ ] Routes shown as React Native screens (`open: "native"`)
 - [ ] Web package: `useRouter`, `useNative()` and `<NativeHeader title actions />`
 - [ ] Demo: Settings tab, About as a React Native screen, and a web navbar hidden in the app
+- [ ] Keep the end of each page clear of the tab bar
+- [ ] Android back button: written, but untested
 
-To settle:
+Settled:
 
-- Does `replace` still need to exist? It was for navigating without losing in-memory state, and
-  `push` now stays in the same webview too.
-- Are the scroll position and page restored reliably after swiping back? Check by hand early on.
+- **`replace` is gone** as a route rule and as a message. `push` stays in the same webview, so it
+  already keeps in-memory state. Next.js's own `router.replace()` and `<Link replace>` still work.
+- **Swipe back stays as it is.** iOS decides how far a swipe must go, and the webview has no setting
+  for it.
 
 **Done when:** the demo runs on the iPhone from one config file, with tabs, headers, back navigation
 and the About screen working.
@@ -134,5 +147,5 @@ won't build these, but shouldn't block them either.
 
 - **Android is untested.** The development Mac has no Android SDK, so nothing has been built or run
   there.
-- **The header won't move with the swipe.** The webview's back gesture animates the page, not the
-  native header above it. Milestone 2 will show whether that feels wrong.
+- **The header doesn't move with the swipe.** The webview's back gesture animates the page, not the
+  native header above it. This was accepted after trying it on the iPhone. Check it again with tabs.
