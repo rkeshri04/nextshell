@@ -6,7 +6,7 @@ or in an app without the plugin, the site is told it isn't there.
 
 The demo has a small one: [its types](../apps/demo-web/lib/battery.ts), [the app's
 half](../apps/demo-native/src/battery.ts) and [a page that uses it](../apps/demo-web/app/battery/page.tsx).
-For writing down speech there is [a ready-made one](speech.md).
+There are ready-made ones for [writing down speech](speech.md) and for the [Dynamic Island](live-activity.md).
 
 ## Write one
 
@@ -64,6 +64,10 @@ A method that throws, or returns a promise that rejects, gives the site the erro
 | `onSignOut()`            | Runs when nobody is signed in, also when the app opens that way. Drop stored data |
 | `onConfirm(event, data)` | Runs when a page has handled a [kept event](#events-that-wait)                    |
 | `maxKept`                | How many events are kept. 1000 by default                                         |
+
+The app can call a plugin itself with `callPlugin("battery", "get")` from `@nextshell/native`, also while no
+page is awake. It rejects if the method fails. Buttons in [the Dynamic Island](live-activity.md#buttons) use it,
+so the site can have them call any plugin of the app.
 
 ### 3. Add it to the app
 

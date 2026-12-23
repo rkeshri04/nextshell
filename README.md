@@ -144,6 +144,8 @@ from `@nextshell/native`, and pass it to the shell:
 ```
 
 [`@nextshell/speech`](docs/speech.md) is a plugin that writes down speech, also while the phone is locked.
+[`@nextshell/live-activity`](docs/live-activity.md) shows what your site designs in the Dynamic Island and on the
+Lock Screen.
 
 ### A custom tab bar
 
@@ -215,14 +217,15 @@ Without Tailwind, use the attribute: `[data-native] nav { display: none; }`.
 
 ## Guides
 
-| Guide                                  | What's in it                                                             |
-| -------------------------------------- | ------------------------------------------------------------------------ |
-| [Existing apps](docs/existing-app.md)  | Adding nextshell to a Next.js app you already have                       |
-| [Plugins](docs/plugins.md)             | Writing and using native features of your own                            |
-| [Speech](docs/speech.md)               | Writing down speech, also while the phone is locked                      |
-| [Testing on an iPhone](docs/iphone.md) | Using a free Apple ID, also [over HTTPS](docs/iphone.md#test-over-https) |
-| [Known limits](docs/limits.md)         | What doesn't work, and what hasn't been tested                           |
-| [Decisions](docs/decisions.md)         | Why it's built this way, with test results                               |
+| Guide                                   | What's in it                                                             |
+| --------------------------------------- | ------------------------------------------------------------------------ |
+| [Existing apps](docs/existing-app.md)   | Adding nextshell to a Next.js app you already have                       |
+| [Plugins](docs/plugins.md)              | Writing and using native features of your own                            |
+| [Speech](docs/speech.md)                | Writing down speech, also while the phone is locked                      |
+| [Dynamic Island](docs/live-activity.md) | Showing something there and on the Lock Screen, with buttons and images  |
+| [Testing on an iPhone](docs/iphone.md)  | Using a free Apple ID, also [over HTTPS](docs/iphone.md#test-over-https) |
+| [Known limits](docs/limits.md)          | What doesn't work, and what hasn't been tested                           |
+| [Decisions](docs/decisions.md)          | Why it's built this way, with test results                               |
 
 ## Working on nextshell
 

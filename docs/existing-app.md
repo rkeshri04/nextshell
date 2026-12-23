@@ -16,8 +16,8 @@ pnpm install
 pnpm packages
 ```
 
-This creates `nextshell-web-0.4.0.tgz` and `nextshell-native-0.4.0.tgz` in `nextshell/dist`, and one for
-[speech](speech.md), which is optional. Your
+This creates `nextshell-web-0.4.0.tgz` and `nextshell-native-0.4.0.tgz` in `nextshell/dist`, and one each
+for [speech](speech.md) and the [Dynamic Island](live-activity.md), which are optional. Your
 project refers to these files, so keep them. To build the site or app on another machine, copy them
 into your project first and install them from there.
 
@@ -216,7 +216,8 @@ EXPO_PUBLIC_WEB_URL=http://$(ipconfig getifaddr en0):3000 \
 Leave out `EXPO_PUBLIC_WEB_URL` to use the public site. The address is built into the app, so run the
 command again when it changes. If you switch between a local and a public address, add
 `npx expo prebuild --clean --platform ios` before it, which updates the app's network permissions. It
-also clears any changes you made in Xcode.
+also clears any changes you made in Xcode, including the team. An app with the
+[Dynamic Island plugin](live-activity.md#sign-it) then has to be set up for signing again.
 
 The microphone, speech recognition, `crypto.randomUUID()` and Web Locks don't work at an `http://` address.
 If your site uses them, [test over HTTPS](iphone.md#test-over-https).
@@ -373,6 +374,9 @@ router.push("/checkout/payment", { samePage: true });
 
 **Set `background`** in `shell.config.ts` if your pages aren't plain white or black. Otherwise they
 flash as they open. The app uses it until the first page has reported its colors.
+
+**Use the Dynamic Island and the Lock Screen** with [`@nextshell/live-activity`](live-activity.md). It adds a
+second program to the app, so [signing takes a few more steps](live-activity.md#sign-it).
 
 ## 7. If people sign in
 

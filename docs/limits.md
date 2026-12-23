@@ -63,6 +63,16 @@ These apply to version 0.1.
 - iOS limits how many languages one app can have. Past that, a download fails with iOS's message.
 - [What hasn't been tested](decisions.md#speech-plugin), such as a full hour.
 
+## Dynamic Island and Lock Screen
+
+- Only on iPhones. Without an island, they only show it on the Lock Screen.
+- Designs are made of [native pieces](live-activity.md#pieces), not HTML, and fit in about 3.9 KB.
+- iOS ends an activity after 8 hours, and only lets the app start one while it is open.
+- A tap on a button that has to start the app first is probably lost.
+- An activity outlives a closed app, so its timer can go on for something that has stopped.
+- Images need a public address, and are kept until the app restarts, even if the site changes them.
+- [What hasn't been tested](decisions.md#live-activities).
+
 ## Not included
 
 OAuth in the app, push notifications, a native sidebar, offline pages, saving audio and a command-line
