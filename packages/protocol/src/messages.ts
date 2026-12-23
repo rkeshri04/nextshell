@@ -24,6 +24,30 @@ const HAPTIC_STYLES = [
 ] as const;
 export type HapticStyle = (typeof HAPTIC_STYLES)[number];
 
+/** Lists the app's plugins in the user agent, so pages know them before first paint. */
+export const PLUGINS_TOKEN = "NextShellPlugins";
+
+/** What a plugin can do, shared by its native half and the site. */
+export type PluginType = {
+  /** Each takes at most one argument, and its argument and result must survive `JSON.stringify`. */
+  methods: Record<string, (args: never) => unknown>;
+  /** The data each event carries. */
+  events: Record<string, unknown>;
+};
+
+/** A plugin whose types aren't known. */
+export type AnyPluginType = {
+  methods: Record<string, (args?: unknown) => unknown>;
+  events: Record<string, unknown>;
+};
+
+const PLUGIN_ERRORS = ["unknown-plugin", "unknown-method", "failed"] as const;
+/** Why the app couldn't answer a call. */
+export type PluginErrorCode = (typeof PLUGIN_ERRORS)[number];
+
+/** `key` shows that the page itself sent this, and not a frame inside it. */
+type FromPlugin = { key: string; plugin: string };
+
 export type WebToNative =
   /** The page has hydrated and can receive messages. */
   | { type: "ready"; protocol: number }
@@ -49,7 +73,13 @@ export type WebToNative =
   | { type: "backdrop"; opacity: number }
   /** Something changed that other open pages may show. The app passes it on to them. */
   | { type: "broadcast"; name: string; data?: unknown }
-  | { type: "haptic"; style: HapticStyle };
+  | { type: "haptic"; style: HapticStyle }
+  /** Runs a plugin's method. The app answers with `result` or `error` and the same `id`. */
+  | (FromPlugin & { type: "call"; id: string; method: string; args?: unknown })
+  /** The page wants a plugin's events of this name, starting with those the app has kept. */
+  | (FromPlugin & { type: "listen"; event: string })
+  /** The page has handled a kept event, so the app can drop it. */
+  | (FromPlugin & { type: "confirm"; seq: number });
 
 export type NativeToWeb =
   /** Show another page in place of this one, with the page's own Next.js router. */
@@ -63,7 +93,11 @@ export type NativeToWeb =
   /** A header action was tapped. */
   | { type: "action"; label: string }
   /** Another page called `broadcast()`. */
-  | { type: "broadcast"; name: string; data?: unknown };
+  | { type: "broadcast"; name: string; data?: unknown }
+  | { type: "result"; plugin: string; id: string; value?: unknown }
+  | { type: "error"; plugin: string; id: string; code: PluginErrorCode; message: string }
+  /** Something a plugin reports. Only a kept event has a `seq`, to confirm it with. */
+  | { type: "event"; plugin: string; event: string; data?: unknown; seq?: number };
 
 type Check = (value: unknown) => boolean;
 
@@ -73,6 +107,8 @@ const fraction: Check = (v) => typeof v === "number" && v >= 0 && v <= 1;
 const boolean: Check = (v) => typeof v === "boolean";
 const anything: Check = () => true;
 const hapticStyle: Check = (v) => HAPTIC_STYLES.includes(v as HapticStyle);
+const pluginError: Check = (v) => PLUGIN_ERRORS.includes(v as PluginErrorCode);
+const optionalNumber: Check = (v) => v === undefined || number(v);
 const optionalString: Check = (v) => v === undefined || string(v);
 const optionalBoolean: Check = (v) => v === undefined || boolean(v);
 const optionalHex: Check = (v) =>
@@ -105,6 +141,9 @@ const webToNative: Schema<WebToNative> = {
   backdrop: { opacity: fraction },
   broadcast: { name: string, data: anything },
   haptic: { style: hapticStyle },
+  call: { key: string, plugin: string, id: string, method: string, args: anything },
+  listen: { key: string, plugin: string, event: string },
+  confirm: { key: string, plugin: string, seq: number },
 };
 
 const nativeToWeb: Schema<NativeToWeb> = {
@@ -114,6 +153,9 @@ const nativeToWeb: Schema<NativeToWeb> = {
   screen: { canGoBack: boolean },
   action: { label: string },
   broadcast: { name: string, data: anything },
+  result: { plugin: string, id: string, value: anything },
+  error: { plugin: string, id: string, code: pluginError, message: string },
+  event: { plugin: string, event: string, data: anything, seq: optionalNumber },
 };
 
 function parse(schema: Record<string, Record<string, Check>>, input: unknown) {

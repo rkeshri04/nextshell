@@ -70,6 +70,49 @@ test("only known haptics are accepted", () => {
   expect(parseWebToNative({ type: "haptic", style: "toString" })).toBeNull();
 });
 
+const call = { type: "call", key: "k", plugin: "battery", id: "1", method: "get" };
+
+test("accepts a plugin's messages", () => {
+  const fromPlugin = { key: "k", plugin: "battery" };
+  for (const message of [
+    call,
+    { ...call, args: { unit: "percent" } },
+    { ...fromPlugin, type: "listen", event: "change" },
+    { ...fromPlugin, type: "confirm", seq: 1 },
+  ]) {
+    expect(parseWebToNative(message)).toEqual(message);
+  }
+  for (const message of [
+    { type: "result", plugin: "battery", id: "1", value: 0.5 },
+    { type: "result", plugin: "battery", id: "1" },
+    { type: "error", plugin: "battery", id: "1", code: "failed", message: "No" },
+    { type: "event", plugin: "battery", event: "change", data: 1, seq: 2 },
+    { type: "event", plugin: "battery", event: "change" },
+  ]) {
+    expect(parseNativeToWeb(message)).toEqual(message);
+  }
+});
+
+test.each([
+  ["call without a key", { ...call, key: undefined }],
+  ["call without a plugin", { ...call, plugin: undefined }],
+  ["call with a numbered id", { ...call, id: 1 }],
+  ["call without a method", { ...call, method: undefined }],
+  ["listen without an event", { type: "listen", key: "k", plugin: "battery" }],
+  ["confirm without a number", { type: "confirm", key: "k", plugin: "battery", seq: "1" }],
+])("rejects a %s", (_name, input) => {
+  expect(parseWebToNative(input)).toBeNull();
+});
+
+test.each([
+  ["result without an id", { type: "result", plugin: "battery" }],
+  ["error with an unknown code", { type: "error", plugin: "b", id: "1", code: "x", message: "" }],
+  ["event without a name", { type: "event", plugin: "battery" }],
+  ["event with a bad number", { type: "event", plugin: "b", event: "change", seq: "1" }],
+])("rejects a %s from the app", (_name, input) => {
+  expect(parseNativeToWeb(input)).toBeNull();
+});
+
 test("keeps unknown fields, so newer peers can add them", () => {
   expect(parseWebToNative({ type: "navigate", path: "/", extra: 1 })).not.toBeNull();
 });
