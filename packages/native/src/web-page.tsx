@@ -10,6 +10,26 @@ import { type Ref, useImperativeHandle, useRef } from "react";
 import { Linking, StyleSheet, useColorScheme } from "react-native";
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from "react-native-webview";
 
+/**
+ * Turns off zooming through the viewport tag, which WebKit enforces itself. CSS `touch-action` let
+ * some pinches through. Next.js can replace the tag, so this watches for changes. Set here, so the
+ * site stays zoomable in a normal browser.
+ */
+const DISABLE_ZOOM = `(() => {
+  const limits = ", maximum-scale=1, user-scalable=no";
+  const apply = () => {
+    for (const tag of document.querySelectorAll('meta[name="viewport"]')) {
+      if (!tag.content.endsWith(limits)) tag.content += limits;
+    }
+  };
+  new MutationObserver(apply).observe(document, {
+    childList: true,
+    subtree: true,
+    attributeFilter: ["content"],
+  });
+  apply();
+})();true;`;
+
 export type WebPageHandle = {
   /** Messages sent before the page has hydrated are queued. */
   send(message: NativeToWeb): void;
@@ -81,6 +101,8 @@ export function WebPage({ ref, initialUrl, onLocationChange, onMessage }: Props)
       onMessage={handleMessage}
       applicationNameForUserAgent={`${USER_AGENT_TOKEN}/${PROTOCOL_VERSION}`}
       allowsBackForwardNavigationGestures
+      injectedJavaScriptBeforeContentLoaded={DISABLE_ZOOM}
+      setBuiltInZoomControls={false} // Android
       contentInsetAdjustmentBehavior="never"
       // Left unset, react-native-webview passes 0 to iOS and scrolling loses its momentum.
       decelerationRate="normal"
