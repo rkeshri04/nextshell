@@ -1,20 +1,38 @@
+<div align="center">
+
+<img src="docs/images/icon.svg" width="72" alt="">
+
 # nextshell
 
-nextshell puts an existing Next.js App Router site in an iOS and Android app that feels native. Your
-pages stay web pages. The app adds what a website can't have: real screens that slide in and swipe
-back, native tabs and headers, sheets and haptics.
+**Your Next.js site, in an app that feels native.**
 
-- Every page opens as a native screen with its own webview, loaded in advance so it opens quickly.
-- The previous page stays alive underneath, so going back is instant and keeps its scroll position.
-- The site still works as an ordinary website. In a browser, the web package steps aside.
-- One config file sets up the app. No Swift or Kotlin needed.
+[**Quick start**](#quick-start) · [**Add it to your site**](docs/existing-app.md) · [**Known limits**](docs/limits.md)
 
-> **Version 0.1.** Tested on an iPhone 14 Pro. The Android code has never been built or run. The
-> packages aren't on npm yet, so you install them from this repository.
+Your pages stay web pages. The app adds real screens that slide in and swipe back, native tabs and headers, sheets and haptics.
+
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
+![Next.js](https://img.shields.io/badge/Next.js-%E2%89%A5_15-black)
+![Expo](https://img.shields.io/badge/Expo_SDK-58-4630eb)
+![Node](https://img.shields.io/badge/node-%E2%89%A5_22.18-339933)
+
+<br>
+
+<img src="docs/images/phones.png" width="900" alt="The demo app on an iPhone: a list of orders with native tabs in light mode, one order opened as its own screen in dark mode, and a form in a sheet">
+
+</div>
+
+## Features
+
+- **Real screens.** Every page opens as a native screen with its own webview, loaded in advance so it opens quickly.
+- **Instant back.** The previous page stays alive underneath and keeps its scroll position.
+- **Still a website.** In a browser, the web package steps aside and the site works as it always did.
+- **One config file** sets up the app. No Swift or Kotlin needed.
+
+> [!IMPORTANT]
+> This is version 0.4, for App Router sites. It's tested on an iPhone 14 Pro. The Android code has never been
+> built or run. The packages aren't on npm yet, so you install them from this repository.
 
 <!-- Video: the same site in Safari and in the app, side by side. -->
-
-_A side-by-side video will go here._
 
 ## Quick start
 
@@ -26,7 +44,9 @@ This ends with the demo on your iPhone. You need:
 
 Connect the iPhone with a cable, and put it on the same Wi-Fi as the Mac.
 
-**1. Get the code and start the demo site.** It runs on port 3000. Keep it running.
+### 1. Get the code and start the demo site
+
+It runs on port 3000. Keep it running.
 
 ```sh
 git clone https://github.com/rkeshri04/nextshell.git
@@ -35,7 +55,9 @@ pnpm install
 pnpm web
 ```
 
-**2. Install the app.** In a second terminal, in the same folder, with an ID of your own instead of
+### 2. Install the app
+
+In a second terminal, in the same folder, with an ID of your own instead of
 `com.yourname`:
 
 ```sh
@@ -43,12 +65,15 @@ APP_BUNDLE_ID=com.yourname.nextshell pnpm ios --device
 ```
 
 Choose your iPhone when asked. The first build takes several minutes. The app opens by itself if the
-phone is unlocked. The command then keeps printing the phone's log, so stop it with Ctrl+C.
+phone is unlocked. The command then keeps printing the phone's log, so stop it with <kbd>Ctrl</kbd> <kbd>C</kbd>.
 
-**3. Allow local network access** when the app asks. Tap **Retry** if the first page failed to load
+### 3. Allow local network access
+
+The app asks for this when it opens. Tap **Retry** if the first page failed to load
 before you answered.
 
-Something went wrong? See [problems and fixes](docs/iphone.md#problems-and-fixes).
+> [!TIP]
+> Something went wrong? See [problems and fixes](docs/iphone.md#problems-and-fixes).
 
 ## Use it with your own site
 
@@ -87,7 +112,8 @@ export default defineShell({
 | `header`     | No       | Whether web pages have the native header. Defaults to `true`                            |
 | `background` | No       | The color shown until a page has drawn itself. Defaults to white, and black in the dark |
 
-An `icon` is the name of an [SF Symbol](https://developer.apple.com/sf-symbols/).
+> [!NOTE]
+> An `icon` is the name of an [SF Symbol](https://developer.apple.com/sf-symbols/).
 
 A rule's `path` can contain `:name` for one segment, and end in `*` for everything below it. `open` is
 one of:
@@ -174,12 +200,14 @@ export default { content: ["./app/**/*.tsx"], plugins: [nextshell] };
 
 Without Tailwind, use the attribute: `[data-native] nav { display: none; }`.
 
-## More
+## Guides
 
-- [Add nextshell to an existing Next.js app](docs/existing-app.md)
-- [Test on an iPhone with a free Apple ID](docs/iphone.md), also [over HTTPS](docs/iphone.md#test-over-https)
-- [Known limits](docs/limits.md)
-- [Decisions and test results](docs/decisions.md)
+| Guide                                  | What's in it                                                             |
+| -------------------------------------- | ------------------------------------------------------------------------ |
+| [Existing apps](docs/existing-app.md)  | Adding nextshell to a Next.js app you already have                       |
+| [Testing on an iPhone](docs/iphone.md) | Using a free Apple ID, also [over HTTPS](docs/iphone.md#test-over-https) |
+| [Known limits](docs/limits.md)         | What doesn't work, and what hasn't been tested                           |
+| [Decisions](docs/decisions.md)         | Why it's built this way, with test results                               |
 
 ## Working on nextshell
 
