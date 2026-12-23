@@ -27,6 +27,7 @@ Your pages stay web pages. The app adds real screens that slide in and swipe bac
 - **Instant back.** The previous page stays alive underneath and keeps its scroll position.
 - **Still a website.** In a browser, the web package steps aside and the site works as it always did.
 - **One config file** sets up the app. No Swift or Kotlin needed.
+- **Plugins** add native features that your site can use.
 
 > [!IMPORTANT]
 > This is version 0.4, for App Router sites. It's tested on an iPhone 14 Pro. The Android code has never been
@@ -133,6 +134,15 @@ A rule can also change the bars around a web page:
 
 `header` also works on a tab, for its first page. A link to a tab's path always switches to that tab.
 
+### Plugins
+
+A [plugin](docs/plugins.md) adds a native feature that the site can use. Make one with `definePlugin()`
+from `@nextshell/native`, and pass it to the shell:
+
+```tsx
+<Shell config={config} plugins={[battery]} />;
+```
+
 ### A custom tab bar
 
 The native tab bar takes its colors from `<NativeTheme>`. To replace it, pass a component to the shell:
@@ -166,6 +176,7 @@ Everything here comes from `@nextshell/web`, and is safe to use in a normal brow
 | `useBroadcast(name, onReceive)`    | Runs a function for each broadcast with that name                                         | Same, for this page    |
 | `haptic(style?)`                   | Plays `selection`, `light`, `medium`, `heavy`, `success`, `warning` or `error`            | Does nothing           |
 | `useNative()`                      | `true`, after the page has hydrated                                                       | `false`                |
+| `usePlugin(name)`                  | An app [plugin](docs/plugins.md), to `call()` and to listen to with `on()`                | `null`                 |
 
 Each header action has a `label`, an `onPress` function and an optional `icon`, which is an SF Symbol.
 Labels must differ from each other.
@@ -205,6 +216,7 @@ Without Tailwind, use the attribute: `[data-native] nav { display: none; }`.
 | Guide                                  | What's in it                                                             |
 | -------------------------------------- | ------------------------------------------------------------------------ |
 | [Existing apps](docs/existing-app.md)  | Adding nextshell to a Next.js app you already have                       |
+| [Plugins](docs/plugins.md)             | Writing and using native features of your own                            |
 | [Testing on an iPhone](docs/iphone.md) | Using a free Apple ID, also [over HTTPS](docs/iphone.md#test-over-https) |
 | [Known limits](docs/limits.md)         | What doesn't work, and what hasn't been tested                           |
 | [Decisions](docs/decisions.md)         | Why it's built this way, with test results                               |

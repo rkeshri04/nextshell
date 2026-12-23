@@ -11,11 +11,12 @@ Test results and the reasons behind decisions go in [decisions.md](../decisions.
 | Phase                            | Where             | Status                                   |
 | -------------------------------- | ----------------- | ---------------------------------------- |
 | 1. Test speech in the background | a throwaway app   | Done: `SpeechAnalyzer`, after short runs |
-| 2. Plugin system                 | nextshell         | Not started                              |
+| 2. Plugin system                 | nextshell         | Built, waiting for a check on the iPhone |
 | 3. Speech plugin                 | a new package     | Waits for phase 2                        |
 | 4. Apple's newer engine          | the speech plugin | Part of phase 3                          |
 
-Next, in a new session: the plugin system (phase 2). The speech plugin (phase 3) comes after it.
+Next: try the demo's plugin on the iPhone, which finishes phase 2. The speech plugin (phase 3) comes after
+it.
 
 ## The problem
 
@@ -151,18 +152,28 @@ await speech?.call("start", { language: "en-US" });
 
 ### Steps
 
-- [ ] Messages in `packages/protocol`, with tests for malformed ones
-- [ ] `definePlugin` and the `plugins` prop in `packages/native`
-- [ ] `usePlugin` in `packages/web`, returning `null` in a browser
-- [ ] Errors for an unknown plugin or method, a failed method, and a call that gets no answer
-- [ ] Waiting events: numbers, confirmations, and a limit on how many are kept
-- [ ] Two pages using the same plugin, and a page that iOS ended and that loads again
-- [ ] A small plugin in the demo, such as the battery level: one method and one event
-- [ ] A guide, `docs/plugins.md`, for writing one and for using one
-- [ ] README and `limits.md`
+- [x] Messages in `packages/protocol`, with tests for malformed ones
+- [x] `definePlugin` and the `plugins` prop in `packages/native`
+- [x] `usePlugin` in `packages/web`, returning `null` in a browser
+- [x] Errors for an unknown plugin or method, a failed method, and a call that gets no answer
+- [x] Waiting events: numbers, confirmations, and a limit on how many are kept
+- [x] Two pages using the same plugin, and a page that iOS ended and that loads again (unit tests only)
+- [x] A small plugin in the demo, such as the battery level: one method and one event
+- [x] A guide, `docs/plugins.md`, for writing one and for using one
+- [x] README and `limits.md`
 
 **Done when:** the demo's plugin works on the iPhone, its events arrive after the app was minimized, the
 demo site still works in a browser, and an app without plugins behaves as before.
+
+What was [built and tested](../decisions.md#plugin-system). Still to check on the iPhone, with the demo:
+
+| Do this                                                        | Expect                                 |
+| -------------------------------------------------------------- | -------------------------------------- |
+| Settings, then Battery                                         | The level, and whether it is charging  |
+| On that page, plug in or unplug the charger                    | A new row at once                      |
+| Minimize the app, plug in or unplug, and return                | A new row for the change               |
+| Go back to Settings, plug in or unplug, and open Battery again | A row for the change made while closed |
+| Open the demo in Safari                                        | No Battery row in Settings             |
 
 ## Phase 3: speech plugin
 
@@ -191,7 +202,8 @@ A package of its own, `@nextshell/speech`, with a native half, a web half and an
 - [ ] Starting again by itself after a phone call, a device change, or an engine that ended
 - [ ] Final text kept on the phone until the site confirms it, so it survives iOS ending the app
 - [ ] The time of each piece of text counted from the start of the session, across restarts
-- [ ] The microphone released at once on stop, and when the user signs out
+- [ ] The microphone released at once on stop, and when the user signs out. Plugins aren't told about
+      sign-outs yet
 - [ ] Tests with a fake engine: restarts, gaps, late confirmations, and a page that connects again
 - [ ] A page in the demo that records and shows the text
 - [ ] In the guide: which engine to use when, how to avoid counting a sleeping page as a gap while the

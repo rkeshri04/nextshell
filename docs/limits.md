@@ -10,6 +10,7 @@ These apply to version 0.1.
   stay alive.
 - iOS ending the page that is loaded in advance. The next page should then open in a new webview.
 - iPad.
+- Plugins on a phone. They have unit tests and browser tests only.
 
 ## Pages
 
@@ -43,6 +44,15 @@ These apply to version 0.1.
 - With the phone on its side, a site has to keep clear of the camera itself, with
   `env(safe-area-inset-left)` and `env(safe-area-inset-right)`. These need `viewportFit: "cover"`.
 - Tab and header icons are SF Symbols, which only iOS has.
+
+## Plugins
+
+- Events that wait for a page are kept in memory, so closing the app, or iOS ending it, loses them. They are
+  also dropped on sign-out.
+- A kept event is dropped once one page has handled it, even if another page didn't get it.
+- A plugin runs only as long as the app does. Carrying on in the background needs a plugin that asks iOS
+  for it.
+- A plugin isn't told when the user signs out.
 
 ## Not included
 

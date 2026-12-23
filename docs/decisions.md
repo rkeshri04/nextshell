@@ -436,6 +436,54 @@ The analyzer code that doesn't need a microphone was run on the Mac (macOS 26.7)
 sentences came out right, with times, and converting the audio neither lost nor repeated any. The app
 builds, opens on the iPhone and lists the languages.
 
+## Plugin system
+
+Phase 2 of [plugins and speech](plans/plugins-and-speech.md), built on 23 December 2026. How to use it is in
+[plugins.md](plugins.md).
+
+### Decisions
+
+- **New messages, same protocol version.** `call`, `listen` and `confirm` from the page, and `result`, `error`
+  and `event` from the app. Older apps and sites ignore them.
+- **The page learns the plugins' names from the user agent**, such as `NextShellPlugins/battery`. It is there
+  before any script runs. An app without plugins has the same user agent as before.
+- **`definePlugin` returns an object with `emit()`.** The plugin can report something at any time, also
+  before the app's shell shows.
+- **Events are only kept if the plugin asks**, at most 1000 for each plugin, in memory. Storing them on the
+  phone is the plugin's job, if it needs it.
+- **Handling an event confirms it.** The page sends the confirmation once the handler has returned or
+  resolved, so a site needs no call of its own, and one that saves to a server only confirms what was saved.
+- **One confirmation drops the event for all pages.** The app can't know which pages ought to get it. Each
+  number is confirmed on its own, so a handler that finishes early can't drop an older one.
+- **The page asks again** for kept events when it is shown, and after it has moved out of the hidden spare.
+  An event sent into a sleeping page may not arrive, and this covers it.
+- **The spare gets no kept events.** It would confirm them without anyone seeing them. Tabs loaded in advance
+  do get them, because they are real pages.
+- **Kept events are dropped on sign-out**, so one account never gets another's. Anything not yet saved is lost
+  with them.
+- **A call fails after 60 seconds**, long enough for someone to answer a permission question.
+
+### Embedded frames
+
+From `react-native-webview` 14.0.1's source, not run: `window.ReactNativeWebView` is only added to the top
+page, but a frame can use WebKit's message handler directly. The app gets the address of the frame that sent
+a message, so frames of other origins were already refused. A `sandbox`ed frame loaded from the site's own
+address would pass that check. So plugin messages also need a key, which is set as
+`window.nextshellKey` in the top page only, and which such a frame can't read.
+
+### Tested
+
+On 23 December 2026:
+
+- Unit tests of the messages, of the app's side (errors, kept events, the limit, several pages) and of the
+  site's side (answers, no answer, confirmations).
+- Playwright: a browser is offered no plugin, and the demo's page calls one and confirms an event, with the
+  test playing the app.
+- The demo app with its battery plugin builds in Release and installs on the iPhone 14 Pro.
+
+**Not tested on the iPhone:** the plugin itself, events after the app was minimized, a page that iOS ended,
+two pages at once, the frame key, and an app without plugins. Android was not built.
+
 ## Scrolling
 
 `decelerationRate="normal"` must be set on the webview. When it is missing, the native default is 0,
