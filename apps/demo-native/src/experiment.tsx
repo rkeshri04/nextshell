@@ -159,6 +159,15 @@ function useExperiment() {
     else handles.get("root")?.inject("history.back();true;");
   }, [handles]);
 
+  // Screens use these in effects, so their identity must not change with every state update.
+  const prepare = useCallback(() => prepareSpare(mode), [prepareSpare, mode]);
+  const focused = useCallback((id: string) => {
+    top.current = id;
+  }, []);
+  const removed = useCallback((id: string) => {
+    setPages((ids) => (ids.includes(id) ? ids.filter((other) => other !== id) : ids));
+  }, []);
+
   return useMemo(
     () => ({
       mode,
@@ -169,13 +178,11 @@ function useExperiment() {
       tap,
       back,
       mark,
-      prepareSpare: () => prepareSpare(mode),
-      focused: (id: string) => {
-        top.current = id;
-      },
-      removed: (id: string) => setPages((ids) => ids.filter((other) => other !== id)),
+      prepareSpare: prepare,
+      focused,
+      removed,
     }),
-    [mode, setMode, pages, last, page, tap, back, mark, prepareSpare],
+    [mode, setMode, pages, last, page, tap, back, mark, prepare, focused, removed],
   );
 }
 

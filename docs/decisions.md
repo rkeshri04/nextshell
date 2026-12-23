@@ -25,7 +25,7 @@ From source: react-native-webview creates its `WKWebView` in `didMoveToWindow`, 
 is a window. react-native-screens leaves preloaded screens (`activityState` 0) out of the
 navigation controller, so they never get a window. Mode P in the experiment tests this.
 
-**2. react-native-teleport: built as mode C. Not run on iOS yet.**
+**2. react-native-teleport: built as mode C. Works on an iPhone.**
 The spare webview loads in a layer behind the app. When the pushed screen mounts a `PortalHost`
 with the spare's ID, the library moves the live native view into it. This needs no Swift or Kotlin
 of our own, so approaches 2 and 3 in the brief are on hold.
@@ -42,7 +42,25 @@ of our own, so approaches 2 and 3 in the brief are on hold.
 
 ### Results
 
-None yet.
+iPhone 14 Pro over Wi-Fi, Release app, production site, 23 December 2026. Median milliseconds from
+the tap, including the 400 ms demo delay. Small samples, mixing manual and automatic taps.
+
+| Mode | Skeleton | Content | Taps |
+| ---- | -------- | ------- | ---- |
+| A    | 49       | 574     | 13   |
+| B    | none recorded | 718 | 7    |
+| C    | 78       | 562     | 6    |
+
+- The push starts about 62 ms after the tap in mode C and ends at about 550 ms.
+- The spare was ready on all 6 taps. While hidden it ran about 60 animation frames a second and
+  reported itself as visible, so iOS did not throttle it.
+- Mode P has not been run. How the modes feel is still to be judged by hand.
+
+## Native header
+
+On iOS 26 and later, Expo Router's header is see-through by default and the page starts underneath
+it. We set `headerTransparent: false`. Automatic insets would keep the glass look, but could shift
+the page when the spare moves into its screen. Revisit in milestone 2.
 
 ## Not tested
 
