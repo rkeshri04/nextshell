@@ -86,8 +86,25 @@ test("keeps events until a page confirms them, for any page that asks", () => {
     false,
   );
   expect(listen(battery)).toEqual([2]);
-  battery.clear();
+  battery.signOut();
   expect(listen(battery)).toEqual([]);
+});
+
+test("tells the plugin once about each confirmed event, and about signing out", () => {
+  const onConfirm = vi.fn();
+  const onSignOut = vi.fn();
+  const battery = definePlugin<Battery>({
+    name: "battery",
+    methods: { get: () => 1, fail: () => {}, echo: (args) => args },
+    onConfirm,
+    onSignOut,
+  });
+  battery.emit("change", 0.5, { keep: true });
+  battery.confirm(1);
+  battery.confirm(1);
+  expect(onConfirm.mock.calls).toEqual([["change", 0.5]]);
+  battery.signOut();
+  expect(onSignOut).toHaveBeenCalledOnce();
 });
 
 test("the spare gets no kept events", () => {

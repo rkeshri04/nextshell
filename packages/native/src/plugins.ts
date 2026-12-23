@@ -6,7 +6,7 @@ import type {
   WebToNative,
 } from "@nextshell/protocol";
 
-/** Per plugin. Past this the oldest goes, so events nobody asks for can't fill the memory. */
+/** Past this the oldest goes, so events nobody asks for can't fill the memory. */
 export const MAX_KEPT_EVENTS = 1000;
 
 type PluginEvent = Extract<NativeToWeb, { type: "event" }>;
@@ -21,7 +21,8 @@ export type ShellPlugin = {
   /** The events of this name that no page has confirmed yet, oldest first. */
   kept(event: string): PluginEvent[];
   confirm(seq: number): void;
-  clear(): void;
+  /** Drops the kept events, which may belong to the account that has signed out. */
+  signOut(): void;
 };
 
 export type Plugin<T extends PluginType = AnyPluginType> = ShellPlugin & {
@@ -45,6 +46,12 @@ type Definition<T extends PluginType> = {
       args: unknown,
     ) => ReturnType<T["methods"][M]> | Promise<Awaited<ReturnType<T["methods"][M]>>>;
   };
+  /** How many events are kept. After that the oldest goes. 1000 by default. */
+  maxKept?: number;
+  /** A page has handled this kept event. */
+  onConfirm?(event: string, data: unknown): void;
+  /** Nobody is signed in to the site, or no longer. Kept events have been dropped already. */
+  onSignOut?(): void;
 };
 
 /**
@@ -54,6 +61,9 @@ type Definition<T extends PluginType> = {
 export function definePlugin<T extends PluginType = AnyPluginType>({
   name,
   methods,
+  maxKept = MAX_KEPT_EVENTS,
+  onConfirm,
+  onSignOut,
 }: Definition<T>): Plugin<T> {
   if (!/^[a-z][a-z0-9-]*$/.test(name)) throw new Error(`Invalid plugin name: ${name}`);
   const senders = new Set<(event: PluginEvent) => void>();
@@ -70,7 +80,7 @@ export function definePlugin<T extends PluginType = AnyPluginType>({
         JSON.stringify(data);
         message.seq = ++lastSeq;
         waiting.push(message);
-        if (waiting.length > MAX_KEPT_EVENTS) waiting.shift();
+        if (waiting.length > maxKept) waiting.shift();
       }
       for (const send of senders) send(message);
     },
@@ -82,10 +92,14 @@ export function definePlugin<T extends PluginType = AnyPluginType>({
     },
     kept: (event) => waiting.filter((message) => message.event === event),
     confirm(seq) {
-      waiting = waiting.filter((message) => message.seq !== seq);
+      const confirmed = waiting.find((message) => message.seq === seq);
+      if (!confirmed) return;
+      waiting = waiting.filter((message) => message !== confirmed);
+      onConfirm?.(confirmed.event, confirmed.data);
     },
-    clear() {
+    signOut() {
       waiting = [];
+      onSignOut?.();
     },
   };
 }

@@ -216,6 +216,8 @@ export function Shell({ config, plugins = NO_PLUGINS, renderTabBar }: Props) {
   useEffect(() => {
     const stops = plugins.map((plugin) =>
       plugin.connect((event) => {
+        // Sleeping pages would get these all at once when they wake up, long out of date.
+        if (event.seq === undefined && AppState.currentState === "background") return;
         for (const [id, webPage] of webPages) {
           // The spare would confirm a kept event that no one has seen.
           if (event.seq === undefined || id !== latestSpare.current?.id) webPage.send(event);
@@ -296,10 +298,10 @@ export function Shell({ config, plugins = NO_PLUGINS, renderTabBar }: Props) {
     if (signedIn === before) return;
     latestIsSignedIn.current = signedIn;
     setIsSignedIn(signedIn);
+    // Also when the app opens signed out, because a plugin can have stored something earlier.
+    if (!signedIn) for (const plugin of plugins) plugin.signOut();
     if (before === undefined) return;
     setSpare(undefined);
-    // Events that are still waiting may belong to the account that just signed out.
-    if (!signedIn) for (const plugin of plugins) plugin.clear();
     if (signedIn) {
       change((all) => reloadOtherPages(all, id));
       visitTab(latestTab.current);
