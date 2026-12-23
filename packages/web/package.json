@@ -1,0 +1,25 @@
+{
+  "name": "@nextshell/web",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@nextshell/protocol": "workspace:*"
+  },
+  "peerDependencies": {
+    "next": ">=15",
+    "react": ">=19"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "next": "^16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "~6.0.3"
+  }
+}

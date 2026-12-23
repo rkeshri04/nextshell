@@ -1,0 +1,19 @@
+{
+  "name": "nextshell-monorepo",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.11.0",
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "web": "pnpm --filter demo-web build && pnpm --filter demo-web start",
+    "ios": "pnpm --filter demo-native ios:release"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "typescript": "~6.0.3"
+  }
+}

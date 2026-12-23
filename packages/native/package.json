@@ -1,0 +1,26 @@
+{
+  "name": "@nextshell/native",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@nextshell/protocol": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "*",
+    "react-native": "*",
+    "react-native-webview": "*"
+  },
+  "devDependencies": {
+    "@react-native/metro-config": "0.88.2",
+    "@types/react": "~19.3.0",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-webview": "14.0.1",
+    "typescript": "~6.0.3"
+  }
+}
