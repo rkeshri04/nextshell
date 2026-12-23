@@ -1,0 +1,269 @@
+# Add nextshell to an existing Next.js app
+
+You need a site on Next.js 15 or 16 that uses the App Router, and Node 22.18 or later. The site gets
+one package. The app is a small Expo project of its own, in this guide a folder called `app` next to
+your site's folder.
+
+## 1. Build the packages
+
+The packages aren't on npm yet, so build them once from this repository, next to your site's folder.
+This needs [pnpm](https://pnpm.io/installation), whatever your own site uses.
+
+```sh
+git clone https://github.com/rkeshri04/nextshell.git
+cd nextshell
+pnpm install
+pnpm packages
+```
+
+This creates `nextshell-web-0.1.0.tgz` and `nextshell-native-0.1.0.tgz` in `nextshell/dist`. Your
+project refers to these files, so keep them. To build the site or app on another machine, copy them
+into your project first and install them from there.
+
+## 2. Set up the site
+
+In your site's folder:
+
+```sh
+npm install ../nextshell/dist/nextshell-web-0.1.0.tgz
+```
+
+Add the script and the provider to the root layout, and `suppressHydrationWarning` to `<html>`, because
+the script adds an attribute to it before React starts:
+
+```tsx
+// app/layout.tsx
+import { NativeProvider, NativeScript } from "@nextshell/web";
+import type { Viewport } from "next";
+import type { ReactNode } from "react";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  colorScheme: "light dark", // Leave this out if the site has no dark mode.
+};
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <NativeScript />
+      </head>
+      <body>
+        <NativeProvider>{children}</NativeProvider>
+      </body>
+    </html>
+  );
+}
+```
+
+Then change where links and the router come from:
+
+```diff
+-import Link from "next/link";
+-import { useRouter } from "next/navigation";
++import { Link, useRouter } from "@nextshell/web";
+```
+
+Only links and `router.push()` from `@nextshell/web` open a new screen. The others still work, but change
+the page inside the current screen. `replace` always does that.
+
+Hide what the app already has, such as the site's navigation bar. With Tailwind that is
+[`native:hidden`](../README.md#styling-pages-in-the-app). Without it:
+
+```css
+[data-native] nav {
+  display: none;
+}
+```
+
+The site should look and work the same as before in a browser.
+
+## 3. Create the app
+
+In the folder that contains your site:
+
+```sh
+npx create-expo-app@latest app --template blank-typescript@sdk-58
+cd app
+npx expo install expo-router expo-build-properties expo-constants expo-haptics expo-linking \
+  expo-splash-screen react-native-safe-area-context react-native-screens react-native-webview \
+  react-native-teleport@1.3.0
+npm install ../nextshell/dist/nextshell-native-0.1.0.tgz
+npm pkg set main=expo-router/entry
+rm App.tsx index.ts app.json
+mkdir -p src/app
+```
+
+Don't skip `expo-splash-screen`. Without it the app can't keep the splash screen up until the first page
+is ready, so it starts with an empty screen.
+
+Create these four files in `app`:
+
+```ts
+// shell.config.ts
+import { defineShell } from "@nextshell/native/config";
+
+export default defineShell({
+  name: "Shop",
+  url: process.env.EXPO_PUBLIC_WEB_URL ?? "https://shop.example",
+  tabs: [
+    { title: "Home", path: "/", icon: "house" },
+    { title: "Settings", path: "/settings", icon: "gear" },
+  ],
+});
+```
+
+```ts
+// app.config.ts
+import { getBackground } from "@nextshell/native/config";
+import type { ExpoConfig } from "expo/config";
+import shell from "./shell.config.ts";
+
+// Plain HTTP is only allowed when the app is built against a local http:// address.
+const isLocalHttp = shell.url.startsWith("http://");
+const background = getBackground(shell);
+const id = "com.yourname.shop";
+
+export default {
+  name: shell.name,
+  slug: "shop",
+  scheme: "shop",
+  version: "1.0.0",
+  userInterfaceStyle: "automatic", // "light" if the site has no dark mode.
+  ios: {
+    bundleIdentifier: id,
+    infoPlist: isLocalHttp
+      ? {
+          NSAppTransportSecurity: { NSAllowsLocalNetworking: true },
+          NSLocalNetworkUsageDescription: "Loads the site from your computer.",
+        }
+      : {},
+  },
+  android: { package: id },
+  plugins: [
+    "expo-router",
+    [
+      "expo-splash-screen",
+      { backgroundColor: background.light, dark: { backgroundColor: background.dark } },
+    ],
+    ["expo-build-properties", { android: { usesCleartextTraffic: isLocalHttp } }],
+  ],
+} satisfies ExpoConfig;
+```
+
+```tsx
+// src/app/_layout.tsx
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
+import { useColorScheme } from "react-native";
+
+export default function RootLayout() {
+  return (
+    <ThemeProvider value={useColorScheme() === "dark" ? DarkTheme : DefaultTheme}>
+      <Stack screenOptions={{ headerBackButtonDisplayMode: "minimal" }} />
+    </ThemeProvider>
+  );
+}
+```
+
+```tsx
+// src/app/index.tsx
+import { Shell } from "@nextshell/native";
+import config from "../../shell.config";
+
+export default function App() {
+  return <Shell config={config} />;
+}
+```
+
+And replace `tsconfig.json` with this:
+
+```json
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": { "strict": true, "allowImportingTsExtensions": true }
+}
+```
+
+`app.config.ts` needs the `.ts` in `./shell.config.ts`, because Node loads that file itself.
+
+Set your own tabs in `shell.config.ts`. The [config reference](../README.md#config-reference) has all the
+options.
+
+## 4. Run it on your iPhone
+
+[Get the iPhone ready](iphone.md#once-for-each-iphone) first. To use the site that runs on your Mac,
+build and start it, because the development server is much slower:
+
+```sh
+npx next build && npx next start -H 0.0.0.0
+```
+
+Then, in `app`, with the phone on the same Wi-Fi:
+
+```sh
+EXPO_PUBLIC_WEB_URL=http://$(ipconfig getifaddr en0):3000 \
+  npx expo run:ios --configuration Release --device
+```
+
+Leave out `EXPO_PUBLIC_WEB_URL` to use the public site. The address is built into the app, so run the
+command again when it changes. If you switch between a local and a public address, add
+`npx expo prebuild --clean --platform ios` before it, which updates the app's network permissions. It
+also clears any changes you made in Xcode.
+
+## 5. Make it feel native
+
+Each of these is optional.
+
+**Give each page a header title.** A new screen first shows the link's text, or `nativeTitle`:
+
+```tsx
+<Link href="/orders/1" nativeTitle="Order 1">
+  Order 1
+</Link>;
+```
+
+**Add header buttons**, in a client component on the page:
+
+```tsx
+<NativeHeader
+  title="Order 1"
+  actions={[{ label: "Edit", icon: "pencil", onPress: () => router.push("/orders/1/edit") }]}
+/>;
+```
+
+**Open forms as sheets** with a rule in `shell.config.ts`:
+
+```ts
+rules: [{ path: "/orders/:id/edit", open: "sheet" }],
+```
+
+After saving, close the sheet and refresh the pages behind it:
+
+```tsx
+// In the form
+haptic("success");
+broadcast("orders");
+router.back();
+
+// In a client component on the pages that show orders
+useBroadcast("orders", () => router.refresh());
+```
+
+**Show a React Native screen** for a page by adding a rule with `open: "native"` and an Expo Router file
+at the same path, such as `src/app/about.tsx`.
+
+**Highlight pressed rows** with `data-pressed`. In the app, `:active` flashes while scrolling:
+
+```css
+html:not([data-native]) .row:active,
+.row[data-pressed] {
+  background: #f0f0f3;
+}
+```
+
+**Set `background`** in `shell.config.ts` if your pages aren't plain white or black. Otherwise they
+flash as they open.
+
+Before you ship, read the [known limits](limits.md).

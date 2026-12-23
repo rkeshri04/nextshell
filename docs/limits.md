@@ -1,0 +1,39 @@
+# Known limits
+
+These apply to version 0.1.
+
+## Not tested
+
+- **Android.** The code is there, but it has never been built or run.
+- Memory use with many pages open. The app keeps at most about 6 pages alive and reloads the others when
+  you return to them, but 6 is a guess.
+- iOS ending the page that is loaded in advance. The next page should then open in a new webview.
+- iPad.
+
+## Pages
+
+- **Swiping a sheet down loses what was typed**, without a warning.
+- A page that has to load again, because iOS ended it or too many were open, loses what was typed and
+  its history within the page. It returns to the same address and scroll position.
+- Only the page's own scrolling is restored, not that of boxes inside it.
+- A connection that drops halfway through a page isn't detected, so the page can stay incomplete. No
+  connection, a server error, and a page that takes over 30 seconds do show an error screen.
+- Only links and `router.push()` from `@nextshell/web` open a screen.
+- Text can't be selected in the app, except in text fields. A site can allow it with
+  `user-select: text`.
+- `<NativeScript>` is an inline script. A strict Content Security Policy has to allow it.
+- The app loads the first tab's page once more at launch and after each opened page, to have a webview
+  ready. This counts in the site's analytics and server load.
+
+## The app
+
+- React Native screens can't send or receive broadcasts.
+- iOS ignores `background` on the splash screen itself, unless the splash screen has an image.
+- With the phone on its side, a site has to keep clear of the camera itself, with
+  `env(safe-area-inset-left)` and `env(safe-area-inset-right)`.
+- Tab and header icons are SF Symbols, which only iOS has.
+
+## Not included
+
+Login and OAuth, push notifications, a native sidebar, offline pages, audio recording and a command-line
+tool.

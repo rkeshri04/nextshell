@@ -1,0 +1,165 @@
+# nextshell
+
+nextshell puts an existing Next.js App Router site in an iOS and Android app that feels native. Your
+pages stay web pages. The app adds what a website can't have: real screens that slide in and swipe
+back, native tabs and headers, sheets and haptics.
+
+- Every page opens as a native screen with its own webview, loaded in advance so it opens quickly.
+- The previous page stays alive underneath, so going back is instant and keeps its scroll position.
+- The site still works as an ordinary website. In a browser, the web package steps aside.
+- One config file sets up the app. No Swift or Kotlin needed.
+
+> **Version 0.1.** Tested on an iPhone 14 Pro. The Android code has never been built or run. The
+> packages aren't on npm yet, so you install them from this repository.
+
+<!-- Video: the same site in Safari and in the app, side by side. -->
+
+_A side-by-side video will go here._
+
+## Quick start
+
+This ends with the demo on your iPhone. You need:
+
+- A Mac with Xcode, opened once so it can finish installing, and [CocoaPods](https://cocoapods.org)
+- Node 22.18 or later, and [pnpm](https://pnpm.io/installation)
+- An iPhone that is [ready for testing](docs/iphone.md#once-for-each-iphone). A free Apple ID is enough
+
+Connect the iPhone with a cable, and put it on the same Wi-Fi as the Mac.
+
+**1. Get the code and start the demo site.** It runs on port 3000. Keep it running.
+
+```sh
+git clone https://github.com/rkeshri04/nextshell.git
+cd nextshell
+pnpm install
+pnpm web
+```
+
+**2. Install the app.** In a second terminal, in the same folder, with an ID of your own instead of
+`com.yourname`:
+
+```sh
+APP_BUNDLE_ID=com.yourname.nextshell pnpm ios --device
+```
+
+Choose your iPhone when asked. The first build takes several minutes. The app opens by itself if the
+phone is unlocked. The command then keeps printing the phone's log, so stop it with Ctrl+C.
+
+**3. Allow local network access** when the app asks. Tap **Retry** if the first page failed to load
+before you answered.
+
+Something went wrong? See [problems and fixes](docs/iphone.md#problems-and-fixes).
+
+## Use it with your own site
+
+Follow [Add nextshell to an existing Next.js app](docs/existing-app.md). It takes one package and a few
+lines in the site, and a small Expo app next to it.
+
+## Config reference
+
+`shell.config.ts` sets up the app:
+
+```ts
+import { defineShell } from "@nextshell/native/config";
+
+export default defineShell({
+  name: "Shop",
+  url: "https://shop.example",
+  tabs: [
+    { title: "Orders", path: "/", icon: "list.bullet" },
+    { title: "Settings", path: "/settings", icon: "gear" },
+  ],
+  rules: [
+    { path: "/orders/new", open: "sheet" },
+    { path: "/orders/:id/edit", open: "sheet" },
+    { path: "/about", open: "native" },
+  ],
+  background: { light: "#ffffff", dark: "#000000" },
+});
+```
+
+| Option       | Required | What it does                                                                            |
+| ------------ | -------- | --------------------------------------------------------------------------------------- |
+| `name`       | Yes      | The app's name, for `app.config.ts` to use                                              |
+| `url`        | Yes      | Where the site runs. Links to any other origin open in the system browser               |
+| `tabs`       | Yes      | One or more tabs. Each has a `title`, the `path` it starts on, and an `icon`            |
+| `rules`      | No       | How pages open. The first matching rule wins, and pages without a rule open with `push` |
+| `background` | No       | The color shown until a page has drawn itself. Defaults to white, and black in the dark |
+
+An `icon` is the name of an [SF Symbol](https://developer.apple.com/sf-symbols/).
+
+A rule's `path` can contain `:name` for one segment, and end in `*` for everything below it. `open` is
+one of:
+
+| Value    | What happens                                                                           |
+| -------- | -------------------------------------------------------------------------------------- |
+| `push`   | The page slides in as a new screen in the current tab                                  |
+| `sheet`  | The page opens over everything, such as for a form                                     |
+| `native` | The app shows its own Expo Router screen at that path instead, built with React Native |
+
+A link to a tab's path always switches to that tab.
+
+## Web package reference
+
+Everything here comes from `@nextshell/web`, and is safe to use in a normal browser.
+
+| Export                          | In the app                                                                                | In a browser           |
+| ------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------- |
+| `<NativeProvider>`              | Connects the page to the app. Goes around everything in the root layout                   | Does nothing           |
+| `<NativeScript>`                | Sets `data-native` on `<html>` before the page shows. Goes in `<head>`                    | Does nothing           |
+| `<Link>`                        | Opens a page as a screen. Takes `nativeTitle`, shown while the page loads                 | `next/link`            |
+| `useRouter()`                   | `push()` opens a screen and `back()` closes it. `push()` takes `nativeTitle` as an option | Next.js's `useRouter`  |
+| `<NativeHeader title actions>`  | Sets the header's title and buttons                                                       | Shows nothing          |
+| `broadcast(name, data?)`        | Tells every open page that something changed                                              | Only reaches this page |
+| `useBroadcast(name, onReceive)` | Runs a function for each broadcast with that name                                         | Same, for this page    |
+| `haptic(style?)`                | Plays `selection`, `light`, `medium`, `heavy`, `success`, `warning` or `error`            | Does nothing           |
+| `useNative()`                   | `true`, after the page has hydrated                                                       | `false`                |
+
+Each header action has a `label`, an `onPress` function and an optional `icon`, which is an SF Symbol.
+Labels must differ from each other.
+
+### Styling pages in the app
+
+With Tailwind 3 or 4, the `native:` variant only applies in the app. It wins from the same element's
+plain and responsive classes:
+
+```html
+<nav class="flex native:hidden">
+```
+
+```css
+/* Tailwind 4, in your CSS file */
+@import "tailwindcss";
+@plugin "@nextshell/web/tailwind";
+```
+
+```ts
+// Tailwind 3, in tailwind.config.ts
+import nextshell from "@nextshell/web/tailwind";
+
+export default { content: ["./app/**/*.tsx"], plugins: [nextshell] };
+```
+
+Without Tailwind, use the attribute: `[data-native] nav { display: none; }`.
+
+## More
+
+- [Add nextshell to an existing Next.js app](docs/existing-app.md)
+- [Test on an iPhone with a free Apple ID](docs/iphone.md)
+- [Known limits](docs/limits.md)
+- [Decisions and test results](docs/decisions.md)
+
+## Working on nextshell
+
+| Command                           | What it does                                                    |
+| --------------------------------- | --------------------------------------------------------------- |
+| `pnpm lint`                       | Checks style and formatting. `pnpm format` fixes them           |
+| `pnpm typecheck`, `pnpm test`     | Checks types, and runs the unit tests                           |
+| `pnpm --filter demo-web test:e2e` | Runs the browser tests on the site on port 3000. Build it first |
+| `pnpm packages`                   | Builds both packages into `dist/`, ready to install elsewhere   |
+
+The browser tests need WebKit once: `pnpm --filter demo-web exec playwright install webkit`.
+
+## License
+
+[MIT](LICENSE)
