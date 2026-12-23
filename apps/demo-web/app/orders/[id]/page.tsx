@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getOrder, orders } from "../../../lib/orders";
+import { BackButton } from "./back-button";
 import { OrderHeader } from "./order-header";
 
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
@@ -22,6 +23,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           </li>
         ))}
       </ul>
+      <BackButton />
     </main>
   );
 }

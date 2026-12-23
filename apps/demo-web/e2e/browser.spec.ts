@@ -6,7 +6,7 @@ test("works as an ordinary website", async ({ page }) => {
   await page.getByRole("link", { name: "#1100" }).tap();
   await expect(page).toHaveURL("/orders/1100");
   await expect(page.getByRole("heading", { name: "Ada Park" })).toBeVisible();
-  await page.getByRole("link", { name: "Orders" }).tap();
+  await page.getByRole("button", { name: "Go back" }).tap();
   await expect(page).toHaveURL("/");
   await page.getByRole("link", { name: "Settings" }).tap();
   await expect(page).toHaveURL("/settings");
@@ -42,22 +42,27 @@ test("inside the app, a tap asks the app and Next.js opens its answer", async ({
     .toContainEqual({ type: "navigate", path: "/orders/1099", title: "Order 1099" });
   await expect(page).toHaveURL("/");
 
-  await receive({ type: "push", path: "/orders/1099" });
+  const historyLength = await page.evaluate(() => history.length);
+  await receive({ type: "open", path: "/orders/1099" });
   await expect(page).toHaveURL("/orders/1099");
+  // Going back must never show the page the webview was on before.
+  expect(await page.evaluate(() => history.length)).toBe(historyLength);
 
   const actions = [{ label: "Next order", icon: "chevron.down" }];
-  await expect
-    .poll(sent)
-    .toContainEqual({ type: "header", path: "/orders/1099", title: "Order 1099", actions });
+  await expect.poll(sent).toContainEqual({ type: "header", title: "Order 1099", actions });
   await receive({ type: "action", label: "Next order" });
   await expect
     .poll(sent)
     .toContainEqual({ type: "navigate", path: "/orders/1098", title: "Order 1098" });
   await expect(page).toHaveURL("/orders/1099");
 
-  await receive({ type: "push", path: "/settings" });
+  await page.getByRole("button", { name: "Go back" }).tap();
+  await expect.poll(sent).toContainEqual({ type: "back" });
+  await expect(page).toHaveURL("/orders/1099");
+
+  await receive({ type: "open", path: "/settings" });
   await expect(page.getByText("The app")).toBeVisible();
-  await expect.poll(sent).toContainEqual({ type: "header", path: "/orders/1099", actions: [] });
+  await expect.poll(sent).toContainEqual({ type: "header", actions: [] });
   await context.close();
 });
 

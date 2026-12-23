@@ -1,175 +1,180 @@
-import type { HeaderAction, WebToNative } from "@nextshell/protocol";
-import { type Href, router, Stack, useFocusEffect } from "expo-router";
-import { type ComponentProps, useCallback, useRef, useState } from "react";
+import type { WebToNative } from "@nextshell/protocol";
+import { type Href, router, Stack, useFocusEffect, useNavigation, useTheme } from "expo-router";
+import { useCallback, useRef, useState } from "react";
 import { BackHandler, type NativeSyntheticEvent, Platform } from "react-native";
-import { type TabSelectedEvent, Tabs, type TabsHostNavStateRequest } from "react-native-screens";
+import {
+  ScreenStack,
+  type TabSelectedEvent,
+  Tabs,
+  type TabsHostNavStateRequest,
+} from "react-native-screens";
 import { SafeAreaView } from "react-native-screens/experimental";
 import { resolveRoute, type ShellConfig } from "./config";
-import { type PageLocation, WebPage, type WebPageHandle } from "./web-page";
-
-type ToolbarIcon = ComponentProps<typeof Stack.Toolbar.Button>["icon"];
-
-const backIcon: ToolbarIcon =
-  Platform.OS === "ios"
-    ? "chevron.backward"
-    : require("expo-router/assets/react-navigation/elements/back-icon.png");
-
-type TabState = PageLocation & {
-  /** The first page to load. The tab has no webview until this is set, on the first visit. */
-  startUrl?: string;
-  /** Titles by pathname, so going back restores the right one straight away. */
-  titles: Record<string, string>;
-  /** Header actions by pathname. */
-  actions: Record<string, HeaderAction[]>;
-};
+import { PageScreen } from "./page-screen";
+import {
+  closePage,
+  createPage,
+  findTabByTopPage,
+  popToFirstPage,
+  pushPage,
+  type Stacks,
+  updatePage,
+} from "./stacks";
+import { WebPage, type WebPageHandle } from "./web-page";
 
 export function Shell({ config }: { config: ShellConfig }) {
   const { tabs, url } = config;
-  const pages = useRef<(WebPageHandle | null)[]>([]);
-  const [states, setStates] = useState(() =>
-    tabs.map(
-      ({ path }, i): TabState => ({
-        startUrl: i === 0 ? new URL(path, url).href : undefined,
-        pathname: path,
-        canGoBack: false,
-        titles: {},
-        actions: {},
-      }),
-    ),
+  const { colors } = useTheme();
+  const navigation = useNavigation();
+  const webPages = useRef(new Map<number, WebPageHandle>()).current;
+  const nextId = useRef(tabs.length);
+
+  const [stacks, setStacks] = useState<Stacks>(() =>
+    tabs.map(({ path, title }, i) => [
+      createPage(i, title, i === 0 ? new URL(path, url).href : undefined),
+    ]),
   );
+  /** Always up to date, so a second message in the same moment sees what the first one did. */
+  const latest = useRef(stacks);
+  const change = useCallback((update: (stacks: Stacks) => Stacks) => {
+    latest.current = update(latest.current);
+    setStacks(latest.current);
+  }, []);
+
   /** The native tab bar owns the selection. `baseProvenance` is the last change it reported. */
   const [selection, setSelection] = useState<TabsHostNavStateRequest>({
     selectedScreenKey: tabs[0].path,
     baseProvenance: 0,
   });
   const selectedIndex = tabs.findIndex(({ path }) => path === selection.selectedScreenKey);
-  const selected = states[selectedIndex];
-  const canGoBack = selected?.canGoBack ?? false;
 
-  const goBack = useCallback(() => pages.current[selectedIndex]?.goBack(), [selectedIndex]);
+  /** Goes back within the page, or closes it. Returns false on a tab's first page. */
+  const goBack = useCallback(
+    (tab: number) => {
+      const stack = latest.current[tab] ?? [];
+      const top = stack.at(-1);
+      if (!top) return false;
+      if (webPages.get(top.id)?.goBack()) return true;
+      if (stack.length === 1) return false;
+      change((all) => closePage(all, top.id));
+      return true;
+    },
+    [change, webPages],
+  );
 
   useFocusEffect(
     useCallback(() => {
-      if (!canGoBack) return;
-      const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-        goBack();
-        return true;
-      });
+      const subscription = BackHandler.addEventListener("hardwareBackPress", () =>
+        goBack(selectedIndex),
+      );
       return () => subscription.remove();
-    }, [canGoBack, goBack]),
+    }, [goBack, selectedIndex]),
   );
 
-  function updateTab(index: number, update: (state: TabState) => Partial<TabState>) {
-    setStates((all) =>
-      all.map((state, i) => (i === index ? { ...state, ...update(state) } : state)),
-    );
+  /** Loads a tab's first page, unless it has been loaded before. */
+  function visitTab(index: number, startUrl: string) {
+    const first = latest.current[index]?.[0];
+    if (first && !first.startUrl) change((all) => updatePage(all, first.id, { startUrl }));
   }
 
   function handleTabSelected({ nativeEvent }: NativeSyntheticEvent<TabSelectedEvent>) {
     const { selectedScreenKey, provenance } = nativeEvent;
     setSelection({ selectedScreenKey, baseProvenance: provenance });
     const index = tabs.findIndex(({ path }) => path === selectedScreenKey);
-    updateTab(index, ({ startUrl }) => ({
-      startUrl: startUrl ?? new URL(selectedScreenKey, url).href,
-    }));
+    visitTab(index, new URL(selectedScreenKey, url).href);
   }
 
-  /** Opens a page in a tab's webview, creating the webview if this is the first visit. */
-  function openInTab(index: number, path: string, title?: string) {
-    const target = new URL(path, url);
-    updateTab(index, ({ startUrl, titles }) => ({
-      startUrl: startUrl ?? target.href,
-      pathname: target.pathname,
-      titles: title ? { ...titles, [target.pathname]: title } : titles,
-    }));
-    pages.current[index]?.send({ type: "push", path });
-  }
-
-  function handleMessage(fromIndex: number, message: WebToNative) {
-    if (message.type === "navigate") navigate(fromIndex, message.path, message.title);
-    if (message.type === "header") {
-      const { path, title, actions } = message;
-      updateTab(fromIndex, (state) => ({
-        titles: title ? { ...state.titles, [path]: title } : state.titles,
-        actions: { ...state.actions, [path]: actions },
-      }));
-    }
-  }
-
-  function navigate(fromIndex: number, path: string, title?: string) {
-    const destination = resolveRoute(config, path);
-    switch (destination.type) {
-      case "push":
-        return openInTab(fromIndex, path, title);
-      case "native":
-        return router.push(path as Href);
-      case "tab": {
-        const { index } = destination;
-        openInTab(index, path);
-        setSelection((last) => ({ ...last, selectedScreenKey: tabs[index]?.path ?? "" }));
+  function handleMessage(id: number, message: WebToNative) {
+    switch (message.type) {
+      case "navigate":
+        return navigate(id, message.path, message.title);
+      case "back": {
+        const tab = findTabByTopPage(latest.current, id);
+        if (tab !== -1) goBack(tab);
+        return;
+      }
+      case "header": {
+        const { title, actions } = message;
+        change((all) => updatePage(all, id, { header: { title, actions } }));
       }
     }
   }
 
+  function navigate(fromId: number, path: string, title = "") {
+    const tab = findTabByTopPage(latest.current, fromId);
+    // Ignores a second tap while the first one is already opening a screen.
+    if (tab === -1 || !navigation.isFocused()) return;
+    const destination = resolveRoute(config, path);
+    switch (destination.type) {
+      case "push": {
+        const page = createPage(nextId.current++, title, new URL(path, url).href);
+        return change((all) => pushPage(all, tab, page));
+      }
+      case "native":
+        return router.push(path as Href);
+      case "tab":
+        return openTab(destination.index, path);
+    }
+  }
+
+  /** Switches to a tab's first page, which keeps its scroll position if it is already on `path`. */
+  function openTab(index: number, path: string) {
+    const target = new URL(path, url).href;
+    visitTab(index, target);
+    const first = webPages.get(index);
+    if (first && first.url() !== target) first.send({ type: "open", path });
+    change((all) => popToFirstPage(all, index));
+    setSelection((last) => ({ ...last, selectedScreenKey: tabs[index]?.path ?? "" }));
+  }
+
   return (
     <>
-      {/* A see-through header (the iOS 26+ default) lets the page start underneath it. */}
-      <Stack.Screen
-        options={{
-          title: selected?.titles[selected.pathname] ?? tabs[selectedIndex]?.title,
-          headerTransparent: false,
-        }}
-      />
-      <Stack.Toolbar placement="left">
-        <Stack.Toolbar.Button
-          icon={backIcon}
-          accessibilityLabel="Back"
-          hidden={!canGoBack}
-          onPress={goBack}
-        />
-      </Stack.Toolbar>
-      <Stack.Toolbar placement="right">
-        {selected?.actions[selected.pathname]?.map(({ label, icon }) => (
-          <Stack.Toolbar.Button
-            key={label}
-            icon={Platform.OS === "ios" ? (icon as ToolbarIcon) : undefined}
-            onPress={() => pages.current[selectedIndex]?.send({ type: "action", label })}
-          >
-            {label}
-          </Stack.Toolbar.Button>
-        ))}
-      </Stack.Toolbar>
+      {/* Each page has its own header. */}
+      <Stack.Screen options={{ headerShown: false }} />
       <Tabs.Host
         navStateRequest={selection}
         // Without this, a late update from here could undo a tab the user has just tapped.
         rejectStaleNavStateUpdates
         onTabSelected={handleTabSelected}
       >
-        {tabs.map(({ title, path, icon }, index) => {
-          const startUrl = states[index]?.startUrl;
-          return (
-            <Tabs.Screen
-              key={path}
-              screenKey={path}
-              title={title}
-              ios={{ icon: { type: "sfSymbol", name: icon } }}
-            >
-              {/* On iOS the page scrolls behind the tab bar and the webview adds the space itself. */}
-              <SafeAreaView edges={{ bottom: Platform.OS === "android" }}>
-                {startUrl && (
-                  <WebPage
-                    ref={(page) => {
-                      pages.current[index] = page;
-                    }}
-                    initialUrl={startUrl}
-                    onLocationChange={(location) => updateTab(index, () => location)}
-                    onMessage={(message) => handleMessage(index, message)}
-                  />
-                )}
-              </SafeAreaView>
-            </Tabs.Screen>
-          );
-        })}
+        {tabs.map(({ title, path, icon }, index) => (
+          <Tabs.Screen
+            key={path}
+            screenKey={path}
+            title={title}
+            ios={{ icon: { type: "sfSymbol", name: icon } }}
+          >
+            {/* On iOS the page scrolls behind the tab bar and the webview adds the space itself. */}
+            <SafeAreaView edges={{ bottom: Platform.OS === "android" }}>
+              <ScreenStack
+                style={{ flex: 1 }}
+                nativeContainerStyle={{ backgroundColor: colors.background }}
+              >
+                {stacks[index]?.map((page) => (
+                  <PageScreen
+                    key={page.id}
+                    page={page}
+                    onAction={(label) => webPages.get(page.id)?.send({ type: "action", label })}
+                    onClose={(count) => change((all) => closePage(all, page.id, count))}
+                  >
+                    {page.startUrl && (
+                      <WebPage
+                        ref={(handle) => {
+                          if (handle) webPages.set(page.id, handle);
+                          return () => {
+                            webPages.delete(page.id);
+                          };
+                        }}
+                        initialUrl={page.startUrl}
+                        onMessage={(message) => handleMessage(page.id, message)}
+                      />
+                    )}
+                  </PageScreen>
+                ))}
+              </ScreenStack>
+            </SafeAreaView>
+          </Tabs.Screen>
+        ))}
       </Tabs.Host>
     </>
   );

@@ -10,7 +10,7 @@ export function NativeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const unsubscribe = onNativeMessage((message) => {
-      if (message.type === "push") router.push(message.path);
+      if (message.type === "open") router.replace(message.path);
     });
     postToNative({ type: "ready", protocol: PROTOCOL_VERSION });
     return unsubscribe;

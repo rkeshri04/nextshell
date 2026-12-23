@@ -54,7 +54,14 @@ nav a {
   color: inherit;
   text-decoration: none;
 }
-a.row:active {
+button.row {
+  width: 100%;
+  border-width: 0 0 1px;
+  background: none;
+  font: inherit;
+}
+a.row:active,
+button.row:active {
   background: var(--press);
 }
 .muted {

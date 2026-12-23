@@ -1,7 +1,6 @@
 "use client";
 
 import type { HeaderAction } from "@nextshell/protocol";
-import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { onNativeMessage, postToNative } from "./bridge";
 
@@ -13,7 +12,6 @@ type Props = {
 
 /** Sets the app's native header while mounted. Renders nothing, and does nothing in a browser. */
 export function NativeHeader({ title, actions = [] }: Props) {
-  const path = usePathname();
   const latestActions = useRef(actions);
   // `actions` is usually a new array on every render, so compare what the header shows.
   const shown = JSON.stringify(actions.map(({ label, icon }) => ({ label, icon })));
@@ -23,10 +21,11 @@ export function NativeHeader({ title, actions = [] }: Props) {
   });
 
   useEffect(() => {
-    postToNative({ type: "header", path, title, actions: JSON.parse(shown) });
-  }, [path, title, shown]);
+    postToNative({ type: "header", title, actions: JSON.parse(shown) });
+  }, [title, shown]);
 
-  useEffect(() => () => postToNative({ type: "header", path, actions: [] }), [path]);
+  // Clears the header, for when the next page has no `NativeHeader`.
+  useEffect(() => () => postToNative({ type: "header", actions: [] }), []);
 
   useEffect(
     () =>

@@ -34,25 +34,25 @@ const DISABLE_ZOOM = `(() => {
 export type WebPageHandle = {
   /** Messages sent before the page has hydrated are queued. */
   send(message: NativeToWeb): void;
-  goBack(): void;
+  /** Goes back within the page, such as after a query change. Returns false if it can't. */
+  goBack(): boolean;
+  /** The address the page is on now. */
+  url(): string;
 };
-
-export type PageLocation = { pathname: string; canGoBack: boolean };
 
 type Props = {
   ref?: Ref<WebPageHandle>;
   /** Only the first value is used. Later navigation goes through `send`. */
   initialUrl: string;
-  /** Called on every navigation, including in-page ones and swiping back. */
-  onLocationChange(location: PageLocation): void;
   onMessage(message: WebToNative): void;
 };
 
-export function WebPage({ ref, initialUrl, onLocationChange, onMessage }: Props) {
+export function WebPage({ ref, initialUrl, onMessage }: Props) {
   const webView = useRef<WebView<object>>(null);
   const source = useRef({ uri: initialUrl }).current;
   const ready = useRef(false);
   const queue = useRef<NativeToWeb[]>([]);
+  const location = useRef({ url: initialUrl, canGoBack: false });
   const backgroundColor = useColorScheme() === "dark" ? "#000" : "#fff";
 
   const isOwnSite = (url: string) => isSameSite(source.uri, url);
@@ -65,7 +65,12 @@ export function WebPage({ ref, initialUrl, onLocationChange, onMessage }: Props)
       if (ready.current) inject(message);
       else queue.current.push(message);
     },
-    goBack: () => webView.current?.goBack(),
+    goBack() {
+      const { canGoBack } = location.current;
+      if (canGoBack) webView.current?.goBack();
+      return canGoBack;
+    },
+    url: () => location.current.url,
   }));
 
   function handleMessage({ nativeEvent }: WebViewMessageEvent) {
@@ -79,7 +84,7 @@ export function WebPage({ ref, initialUrl, onLocationChange, onMessage }: Props)
   }
 
   function handleNavigation({ url, canGoBack }: WebViewNavigation) {
-    if (isOwnSite(url)) onLocationChange({ pathname: new URL(url).pathname, canGoBack });
+    if (isOwnSite(url)) location.current = { url, canGoBack };
   }
 
   /** Other sites open in the system browser, unless they are embedded in the page. */
@@ -100,7 +105,6 @@ export function WebPage({ ref, initialUrl, onLocationChange, onMessage }: Props)
       onNavigationStateChange={handleNavigation}
       onMessage={handleMessage}
       applicationNameForUserAgent={`${USER_AGENT_TOKEN}/${PROTOCOL_VERSION}`}
-      allowsBackForwardNavigationGestures
       injectedJavaScriptBeforeContentLoaded={DISABLE_ZOOM}
       setBuiltInZoomControls={false} // Android
       // Lets the page scroll clear of the tab bar without any CSS from the site.

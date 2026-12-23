@@ -10,8 +10,12 @@ test("accepts valid messages as objects or JSON", () => {
 
 test("accepts a header with or without a title and icons", () => {
   const actions = [{ label: "Next" }, { label: "Share", icon: "square.and.arrow.up" }];
-  expect(parseWebToNative({ type: "header", path: "/", title: "Orders", actions })).not.toBeNull();
-  expect(parseWebToNative({ type: "header", path: "/", actions: [] })).not.toBeNull();
+  expect(parseWebToNative({ type: "header", title: "Orders", actions })).not.toBeNull();
+  expect(parseWebToNative({ type: "header", actions: [] })).not.toBeNull();
+});
+
+test("accepts messages without fields", () => {
+  expect(parseWebToNative({ type: "back" })).toEqual({ type: "back" });
 });
 
 test("keeps unknown fields, so newer peers can add them", () => {
@@ -21,16 +25,16 @@ test("keeps unknown fields, so newer peers can add them", () => {
 test.each([
   ["unknown type", { type: "nope" }],
   ["inherited key as type", { type: "toString" }],
-  ["wrong direction", { type: "push", path: "/" }],
+  ["wrong direction", { type: "open", path: "/" }],
   ["missing field", { type: "navigate" }],
   ["wrong field type", { type: "navigate", path: "/", title: 1 }],
   ["absolute URL", { type: "navigate", path: "https://evil.example" }],
   ["protocol-relative URL", { type: "navigate", path: "//evil.example" }],
   ["backslash URL", { type: "navigate", path: "/\\evil.example" }],
   ["javascript URL", { type: "navigate", path: "javascript:alert(1)" }],
-  ["header without actions", { type: "header", path: "/" }],
-  ["header action without a label", { type: "header", path: "/", actions: [{ icon: "gear" }] }],
-  ["empty header action", { type: "header", path: "/", actions: [null] }],
+  ["header without actions", { type: "header" }],
+  ["header action without a label", { type: "header", actions: [{ icon: "gear" }] }],
+  ["empty header action", { type: "header", actions: [null] }],
   ["broken JSON", "{"],
   ["null", null],
 ])("rejects %s", (_name, input) => {
@@ -38,9 +42,9 @@ test.each([
 });
 
 test("validates native messages", () => {
-  const push = { type: "push", path: "/orders/1" };
-  expect(parseNativeToWeb(push)).toEqual(push);
-  expect(parseNativeToWeb({ type: "push", path: "https://evil.example" })).toBeNull();
+  const open = { type: "open", path: "/orders/1" };
+  expect(parseNativeToWeb(open)).toEqual(open);
+  expect(parseNativeToWeb({ type: "open", path: "https://evil.example" })).toBeNull();
   const action = { type: "action", label: "Next" };
   expect(parseNativeToWeb(action)).toEqual(action);
   expect(parseNativeToWeb({ type: "action" })).toBeNull();
@@ -48,7 +52,7 @@ test("validates native messages", () => {
 
 test("injected scripts can't be broken out of", () => {
   const path = `/"});alert(1);//</script>\u2028`;
-  const script = toInjectedScript({ type: "push", path });
+  const script = toInjectedScript({ type: "open", path });
   expect(script).not.toMatch(/<|\u2028/);
   let detail: unknown;
   const window = { dispatchEvent: (e: { detail: unknown }) => (detail = e.detail) };
@@ -59,5 +63,5 @@ test("injected scripts can't be broken out of", () => {
     }
   }
   new Function("window", "CustomEvent", script)(window, CustomEvent);
-  expect(detail).toEqual({ type: "push", path });
+  expect(detail).toEqual({ type: "open", path });
 });

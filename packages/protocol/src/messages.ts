@@ -15,12 +15,14 @@ export type WebToNative =
   | { type: "ready"; protocol: number }
   /** A link to another page was followed. The app decides how to open it. */
   | { type: "navigate"; path: string; title?: string }
-  /** What the native header shows for the page at `path`. Without a title, it keeps the last one. */
-  | { type: "header"; path: string; title?: string; actions: HeaderAction[] };
+  /** `router.back()` was called. The app decides what to go back to. */
+  | { type: "back" }
+  /** What the page's native header shows. Without a title, it shows the link's or the tab's. */
+  | { type: "header"; title?: string; actions: HeaderAction[] };
 
 export type NativeToWeb =
-  /** Go to a path with the page's own Next.js router. */
-  | { type: "push"; path: string }
+  /** Show another page in place of this one, with the page's own Next.js router. */
+  | { type: "open"; path: string }
   /** A header action was tapped. */
   | { type: "action"; label: string };
 
@@ -41,11 +43,12 @@ type Schema<M extends { type: string }> = {
 const webToNative: Schema<WebToNative> = {
   ready: { protocol: number },
   navigate: { path, title: optionalString },
-  header: { path, title: optionalString, actions: headerActions },
+  back: {},
+  header: { title: optionalString, actions: headerActions },
 };
 
 const nativeToWeb: Schema<NativeToWeb> = {
-  push: { path },
+  open: { path },
   action: { label: string },
 };
 
