@@ -359,6 +359,8 @@ test("a browser is offered no plugin", async ({ page }) => {
   await expect(page.getByText("only be read in the app")).toBeVisible();
   await page.goto("/speech");
   await expect(page.getByText("only be written down in the app")).toBeVisible();
+  await page.goto("/live-activity");
+  await expect(page.getByText("Only the app can show something")).toBeVisible();
 });
 
 test("inside the app, a page calls a plugin and confirms its events", async ({ browser }) => {
@@ -448,5 +450,62 @@ test("inside the app, a page joins a running session and adds waiting text once,
     "55.0 s not heard: a call or another app0:10",
     "Second.1:05",
   ]);
+  await context.close();
+});
+
+test("inside the app, a page starts a Live Activity, and a tap on its button changes it once", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    userAgent: "Test NextShell/1 NextShellPlugins/live-activity",
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  // Plays the app, which has one activity at most.
+  await page.addInitScript(() => {
+    const plugin = "live-activity";
+    const calls: { method: string; args: object }[] = [];
+    let ids: string[] = [];
+    const send = (detail: object) =>
+      window.dispatchEvent(new CustomEvent("nextshell:message", { detail }));
+    const postMessage = (json: string) => {
+      const message = JSON.parse(json);
+      if (message.plugin !== plugin || message.type !== "call") return;
+      const { id, method, args } = message;
+      calls.push({ method, args });
+      if (method === "start") ids = ["a"];
+      if (method === "end") ids = [];
+      const value = { start: { id: "a" }, getActive: { ids } }[method as string];
+      setTimeout(() => send({ type: "result", plugin, id, value }));
+    };
+    Object.assign(window, { calls, nextshellKey: "secret", ReactNativeWebView: { postMessage } });
+  });
+  const calls = (method: string) =>
+    page.evaluate(
+      (name) =>
+        (window as unknown as { calls: { method: string; args: object }[] }).calls
+          .filter((call) => call.method === name)
+          .map((call) => call.args),
+      method,
+    );
+
+  await page.goto("/live-activity");
+  await page.getByRole("button", { name: "Start baking" }).tap();
+  await expect(page.getByText("6 rolls")).toBeVisible();
+  expect(await calls("start")).toEqual([expect.objectContaining({ path: "/live-activity" })]);
+
+  // A tap can arrive twice.
+  await page.evaluate(() => {
+    const data = { activity: "a", button: "add", at: Date.now() };
+    const detail = { type: "event", plugin: "live-activity", event: "press", data, seq: 1 };
+    window.dispatchEvent(new CustomEvent("nextshell:message", { detail }));
+    window.dispatchEvent(new CustomEvent("nextshell:message", { detail }));
+  });
+  await expect(page.getByText("7 rolls")).toBeVisible();
+  expect(await calls("update")).toHaveLength(1);
+
+  await page.getByRole("button", { name: "Take it away" }).tap();
+  await expect(page.getByRole("button", { name: "Start baking" })).toBeVisible();
+  expect(await calls("end")).toEqual([{ id: "a" }]);
   await context.close();
 });

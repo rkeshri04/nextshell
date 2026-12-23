@@ -38,6 +38,11 @@ export default {
         speechRecognitionPermission: "Turns the recording into text.",
       },
     ],
+    // The widget extension that `@nextshell/live-activity` draws in.
+    [
+      "expo-widgets",
+      { bundleIdentifier: `${bundleId}.widgets`, groupIdentifier: `group.${bundleId}` },
+    ],
     ["expo-build-properties", { android: { usesCleartextTraffic: isLocalHttp } }],
   ],
 } satisfies ExpoConfig;

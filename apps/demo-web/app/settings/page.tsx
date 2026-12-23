@@ -24,6 +24,7 @@ export default function SettingsPage() {
   const native = useNative();
   const battery = usePlugin("battery");
   const speech = usePlugin("speech");
+  const liveActivity = usePlugin("live-activity");
   return (
     <main>
       <ul className="list">
@@ -53,6 +54,13 @@ export default function SettingsPage() {
           <li>
             <Link className="row" href="/speech">
               Speech
+            </Link>
+          </li>
+        )}
+        {liveActivity && (
+          <li>
+            <Link className="row" href="/live-activity">
+              Dynamic Island
             </Link>
           </li>
         )}

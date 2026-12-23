@@ -15,6 +15,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@nextshell/live-activity": "workspace:*",
     "@nextshell/speech": "workspace:*",
     "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.5",
