@@ -29,6 +29,7 @@ import { getBackground, type PageBars, resolveRoute, type ShellConfig } from "./
 import { Dim } from "./dim";
 import { ErrorScreen } from "./error-screen";
 import { playHaptic } from "./haptics";
+import { onLinkedPage } from "./links";
 import { PageScreen } from "./page-screen";
 import { handlePluginMessage, type ShellPlugin } from "./plugins";
 import {
@@ -395,6 +396,21 @@ export function Shell({ config, plugins = NO_PLUGINS, renderTabBar }: Props) {
     const tab = findTabByTopPage(latest.current, fromId);
     // Ignores a second tap while the first one is already opening a screen.
     if (tab === -1 || !navigation.isFocused()) return;
+    openPath(tab, path, title);
+  }
+
+  /** A link into the app from outside, such as a tap on a Live Activity. */
+  const handleLinkedPage = useEffectEvent((path: string) => {
+    // Signed out, the site would only answer with its sign-in page, which is already showing.
+    if (latestIsSignedIn.current === false) return;
+    const tab = latestTab.current;
+    const top = latest.current[tab]?.at(-1);
+    const isShowing = top && webPages.get(top.id)?.place().startUrl === new URL(path, url).href;
+    if (!isShowing) openPath(tab, path);
+  });
+  useEffect(() => onLinkedPage(url, handleLinkedPage), [url]);
+
+  function openPath(tab: number, path: string, title = "") {
     const destination = resolveRoute(config, path);
     if (destination.type === "sheet") {
       return openPage(tab, path, title, { ...getBars(destination), isSheet: true });
