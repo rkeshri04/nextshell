@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { defineShell, resolveRoute } from "./config";
+import { defineShell, isSameSite, resolveRoute } from "./config";
 
 const shell = defineShell({
   name: "Shop",
@@ -45,17 +45,21 @@ test.each([
   ["a page without a rule", "/orders/7"],
   ["a page below a tab's path", "/settings/profile"],
   ["the page above a wildcard", "/help"],
-  ["a full URL on the same site", "https://shop.example/orders/7"],
 ])("%s is pushed", (_name, href) => {
   expect(resolveRoute(shell, href)).toEqual({ type: "push" });
+});
+
+test("another page is on the same site", () => {
+  expect(isSameSite(shell.url, "https://shop.example/orders/7")).toBe(true);
 });
 
 test.each([
   "https://other.example/settings",
   "http://shop.example/settings",
   "https://shop.example.evil.example/",
-  "//evil.example/settings",
+  "about:blank",
   "mailto:help@shop.example",
-])("%s opens in the browser", (href) => {
-  expect(resolveRoute(shell, href)).toEqual({ type: "browser" });
+  "",
+])("'%s' is not on the site", (url) => {
+  expect(isSameSite(shell.url, url)).toBe(false);
 });

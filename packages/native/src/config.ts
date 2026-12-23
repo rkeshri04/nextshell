@@ -25,8 +25,7 @@ export type ShellConfig = {
   rules?: Rule[];
 };
 
-export type Destination =
-  { type: "push" } | { type: "native" } | { type: "tab"; index: number } | { type: "browser" };
+export type Destination = { type: "push" } | { type: "native" } | { type: "tab"; index: number };
 
 /** Checks the config's types and returns it unchanged. */
 export const defineShell = (config: ShellConfig): ShellConfig => config;
@@ -44,10 +43,12 @@ function matches(pattern: string, pathname: string): boolean {
   return expected.every((segment, i) => segment.startsWith(":") || segment === actual[i]);
 }
 
-/** Decides where a link opens. `href` can be a path or a full URL. */
-export function resolveRoute({ url, tabs, rules = [] }: ShellConfig, href: string): Destination {
-  const { origin, pathname } = new URL(href, url);
-  if (origin !== new URL(url).origin) return { type: "browser" };
+export const isSameSite = (siteUrl: string, url: string): boolean =>
+  URL.canParse(url) && new URL(url).origin === new URL(siteUrl).origin;
+
+/** Decides where a link to one of the site's own pages opens. */
+export function resolveRoute({ url, tabs, rules = [] }: ShellConfig, path: string): Destination {
+  const { pathname } = new URL(path, url);
   const index = tabs.findIndex((tab) => matches(tab.path, pathname));
   if (index !== -1) return { type: "tab", index };
   return { type: rules.find((rule) => matches(rule.path, pathname))?.open ?? "push" };

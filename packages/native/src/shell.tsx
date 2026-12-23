@@ -1,7 +1,10 @@
 import type { WebToNative } from "@nextshell/protocol";
-import { Stack, useFocusEffect } from "expo-router";
+import { type Href, router, Stack, useFocusEffect } from "expo-router";
 import { type ComponentProps, useCallback, useRef, useState } from "react";
-import { BackHandler, Platform } from "react-native";
+import { BackHandler, type NativeSyntheticEvent, Platform } from "react-native";
+import { type TabSelectedEvent, Tabs, type TabsHostNavStateRequest } from "react-native-screens";
+import { SafeAreaView } from "react-native-screens/experimental";
+import { resolveRoute, type ShellConfig } from "./config";
 import { type PageLocation, WebPage, type WebPageHandle } from "./web-page";
 
 const backIcon: ComponentProps<typeof Stack.Toolbar.Button>["icon"] =
@@ -9,55 +12,140 @@ const backIcon: ComponentProps<typeof Stack.Toolbar.Button>["icon"] =
     ? "chevron.backward"
     : require("expo-router/assets/react-navigation/elements/back-icon.png");
 
-type Props = { url: string; title: string };
-
-export function Shell({ url, title }: Props) {
-  const page = useRef<WebPageHandle>(null);
-  const [{ pathname, canGoBack }, setLocation] = useState<PageLocation>({
-    pathname: "/",
-    canGoBack: false,
-  });
+type TabState = PageLocation & {
+  /** The first page to load. The tab has no webview until this is set, on the first visit. */
+  startUrl?: string;
   /** Titles by pathname, so going back restores the right one straight away. */
-  const [titles, setTitles] = useState<Record<string, string>>({});
+  titles: Record<string, string>;
+};
+
+export function Shell({ config }: { config: ShellConfig }) {
+  const { tabs, url } = config;
+  const pages = useRef<(WebPageHandle | null)[]>([]);
+  const [states, setStates] = useState(() =>
+    tabs.map(
+      ({ path }, i): TabState => ({
+        startUrl: i === 0 ? new URL(path, url).href : undefined,
+        pathname: path,
+        canGoBack: false,
+        titles: {},
+      }),
+    ),
+  );
+  /** The native tab bar owns the selection. `baseProvenance` is the last change it reported. */
+  const [selection, setSelection] = useState<TabsHostNavStateRequest>({
+    selectedScreenKey: tabs[0].path,
+    baseProvenance: 0,
+  });
+  const selectedIndex = tabs.findIndex(({ path }) => path === selection.selectedScreenKey);
+  const selected = states[selectedIndex];
+  const canGoBack = selected?.canGoBack ?? false;
+
+  const goBack = useCallback(() => pages.current[selectedIndex]?.goBack(), [selectedIndex]);
 
   useFocusEffect(
     useCallback(() => {
       if (!canGoBack) return;
       const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-        page.current?.goBack();
+        goBack();
         return true;
       });
       return () => subscription.remove();
-    }, [canGoBack]),
+    }, [canGoBack, goBack]),
   );
 
-  function handleMessage(message: WebToNative) {
+  function updateTab(index: number, update: (state: TabState) => Partial<TabState>) {
+    setStates((all) =>
+      all.map((state, i) => (i === index ? { ...state, ...update(state) } : state)),
+    );
+  }
+
+  function handleTabSelected({ nativeEvent }: NativeSyntheticEvent<TabSelectedEvent>) {
+    const { selectedScreenKey, provenance } = nativeEvent;
+    setSelection({ selectedScreenKey, baseProvenance: provenance });
+    const index = tabs.findIndex(({ path }) => path === selectedScreenKey);
+    updateTab(index, ({ startUrl }) => ({
+      startUrl: startUrl ?? new URL(selectedScreenKey, url).href,
+    }));
+  }
+
+  /** Opens a page in a tab's webview, creating the webview if this is the first visit. */
+  function openInTab(index: number, path: string, title?: string) {
+    const target = new URL(path, url);
+    updateTab(index, ({ startUrl, titles }) => ({
+      startUrl: startUrl ?? target.href,
+      pathname: target.pathname,
+      titles: title ? { ...titles, [target.pathname]: title } : titles,
+    }));
+    pages.current[index]?.send({ type: "push", path });
+  }
+
+  function handleMessage(fromIndex: number, message: WebToNative) {
     if (message.type !== "navigate") return;
-    const target = new URL(message.path, url).pathname;
-    const nextTitle = message.title;
-    if (nextTitle) setTitles((known) => ({ ...known, [target]: nextTitle }));
-    setLocation((location) => ({ ...location, pathname: target }));
-    page.current?.send({ type: "push", path: message.path });
+    const { path, title } = message;
+    const destination = resolveRoute(config, path);
+    switch (destination.type) {
+      case "push":
+        return openInTab(fromIndex, path, title);
+      case "native":
+        return router.push(path as Href);
+      case "tab": {
+        const { index } = destination;
+        openInTab(index, path);
+        setSelection((last) => ({ ...last, selectedScreenKey: tabs[index]?.path ?? "" }));
+      }
+    }
   }
 
   return (
     <>
       {/* A see-through header (the iOS 26+ default) lets the page start underneath it. */}
-      <Stack.Screen options={{ title: titles[pathname] ?? title, headerTransparent: false }} />
+      <Stack.Screen
+        options={{
+          title: selected?.titles[selected.pathname] ?? tabs[selectedIndex]?.title,
+          headerTransparent: false,
+        }}
+      />
       <Stack.Toolbar placement="left">
         <Stack.Toolbar.Button
           icon={backIcon}
           accessibilityLabel="Back"
           hidden={!canGoBack}
-          onPress={() => page.current?.goBack()}
+          onPress={goBack}
         />
       </Stack.Toolbar>
-      <WebPage
-        ref={page}
-        initialUrl={url}
-        onLocationChange={setLocation}
-        onMessage={handleMessage}
-      />
+      <Tabs.Host
+        navStateRequest={selection}
+        // Without this, a late update from here could undo a tab the user has just tapped.
+        rejectStaleNavStateUpdates
+        onTabSelected={handleTabSelected}
+      >
+        {tabs.map(({ title, path, icon }, index) => {
+          const startUrl = states[index]?.startUrl;
+          return (
+            <Tabs.Screen
+              key={path}
+              screenKey={path}
+              title={title}
+              ios={{ icon: { type: "sfSymbol", name: icon } }}
+            >
+              {/* On iOS the page scrolls behind the tab bar and the webview adds the space itself. */}
+              <SafeAreaView edges={{ bottom: Platform.OS === "android" }}>
+                {startUrl && (
+                  <WebPage
+                    ref={(page) => {
+                      pages.current[index] = page;
+                    }}
+                    initialUrl={startUrl}
+                    onLocationChange={(location) => updateTab(index, () => location)}
+                    onMessage={(message) => handleMessage(index, message)}
+                  />
+                )}
+              </SafeAreaView>
+            </Tabs.Screen>
+          );
+        })}
+      </Tabs.Host>
     </>
   );
 }

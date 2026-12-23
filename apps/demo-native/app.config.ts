@@ -1,11 +1,12 @@
 import type { ExpoConfig } from "expo/config";
+import shell from "./shell.config.ts";
 
 // Plain HTTP is only allowed when the app is built against a local http:// address.
-const isLocalHttp = process.env.EXPO_PUBLIC_WEB_URL?.startsWith("http://") ?? true;
+const isLocalHttp = shell.url.startsWith("http://");
 const bundleId = process.env.APP_BUNDLE_ID ?? "dev.nextshell.demo";
 
 export default {
-  name: "nextshell",
+  name: shell.name,
   slug: "nextshell-demo",
   scheme: "nextshell-demo",
   version: "0.1.0",

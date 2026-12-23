@@ -1,7 +1,6 @@
 import { Shell } from "@nextshell/native";
-
-const url = process.env.EXPO_PUBLIC_WEB_URL ?? "http://localhost:3000";
+import config from "../../shell.config";
 
 export default function App() {
-  return <Shell url={url} title="Orders" />;
+  return <Shell config={config} />;
 }

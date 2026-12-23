@@ -9,6 +9,7 @@ import {
 import { type Ref, useImperativeHandle, useRef } from "react";
 import { Linking, StyleSheet, useColorScheme } from "react-native";
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from "react-native-webview";
+import { isSameSite } from "./config";
 
 /**
  * Turns off zooming through the viewport tag, which WebKit enforces itself. CSS `touch-action` let
@@ -54,8 +55,7 @@ export function WebPage({ ref, initialUrl, onLocationChange, onMessage }: Props)
   const queue = useRef<NativeToWeb[]>([]);
   const backgroundColor = useColorScheme() === "dark" ? "#000" : "#fff";
 
-  const isOwnSite = (url: string) =>
-    URL.canParse(url) && new URL(url).origin === new URL(source.uri).origin;
+  const isOwnSite = (url: string) => isSameSite(source.uri, url);
 
   const inject = (message: NativeToWeb) =>
     webView.current?.injectJavaScript(toInjectedScript(message));
@@ -103,7 +103,8 @@ export function WebPage({ ref, initialUrl, onLocationChange, onMessage }: Props)
       allowsBackForwardNavigationGestures
       injectedJavaScriptBeforeContentLoaded={DISABLE_ZOOM}
       setBuiltInZoomControls={false} // Android
-      contentInsetAdjustmentBehavior="never"
+      // Lets the page scroll clear of the tab bar without any CSS from the site.
+      contentInsetAdjustmentBehavior="automatic"
       // Left unset, react-native-webview passes 0 to iOS and scrolling loses its momentum.
       decelerationRate="normal"
       style={[styles.webView, { backgroundColor }]}

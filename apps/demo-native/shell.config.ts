@@ -1,0 +1,11 @@
+import { defineShell } from "@nextshell/native/config";
+
+export default defineShell({
+  name: "nextshell",
+  url: process.env.EXPO_PUBLIC_WEB_URL ?? "http://localhost:3000",
+  tabs: [
+    { title: "Orders", path: "/", icon: "list.bullet" },
+    { title: "Settings", path: "/settings", icon: "gear" },
+  ],
+  rules: [{ path: "/about", open: "native" }],
+});
