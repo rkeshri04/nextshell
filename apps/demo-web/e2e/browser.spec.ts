@@ -133,6 +133,42 @@ test("inside the app, saving in a sheet refreshes the other pages", async ({ bro
   await context.close();
 });
 
+test("inside the app, a tap outside a field or a drag down closes the keyboard", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ userAgent: "Test NextShell/1", hasTouch: true });
+  const page = await context.newPage();
+  await page.goto("/orders/new");
+  await page.waitForLoadState("networkidle");
+  const field = page.getByLabel("Customer");
+  const drag = (selector: string, distance: number) =>
+    page.locator(selector).evaluate((target, distance) => {
+      const fire = (type: string, clientY: number) => {
+        const event = new Event(type, { bubbles: true });
+        const touches = type === "touchend" ? [] : [{ clientX: 50, clientY }];
+        target.dispatchEvent(Object.assign(event, { touches }));
+      };
+      fire("touchstart", 300);
+      if (distance) fire("touchmove", 300 + distance);
+      fire("touchend", 300 + distance);
+    }, distance);
+
+  await field.focus();
+  await drag("form", -40);
+  await expect(field).toBeFocused();
+  await drag("textarea", 40);
+  await expect(field).toBeFocused();
+  await drag("form", 40);
+  await expect(field).not.toBeFocused();
+
+  await field.focus();
+  await drag("label:first-of-type", 0);
+  await expect(field).toBeFocused();
+  await drag("form", 0);
+  await expect(field).not.toBeFocused();
+  await context.close();
+});
+
 test("inside the app, a reloaded page can go back to where it was", async ({ browser }) => {
   const context = await browser.newContext({ userAgent: "Test NextShell/1", hasTouch: true });
   const page = await context.newPage();

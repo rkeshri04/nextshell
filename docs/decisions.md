@@ -205,7 +205,7 @@ scroll restoring a Playwright test.
 
 ### Startup and appearance
 
-Not tried by hand yet.
+Tried by hand on the iPhone on 23 December 2026, except closing the keyboard without its bar.
 
 - **The splash screen** stays until the first page is ready or has failed, for at most 5 seconds. After
   that an empty page with a spinner shows. It is plain, without a logo, so the app seems to start with
@@ -213,15 +213,18 @@ Not tried by hand yet.
 - `background` in the shell config sets the color shown before a page has drawn itself, for light and
   dark. It defaults to white and black. A site with other colors should set it, or pages flash as they
   open. Without a splash image, iOS ignores these colors on the splash screen itself.
-- **The keyboard** is left to iOS. The webview scrolls a focused field into view and keeps the bar with
-  arrows above the keyboard, because a number keyboard has no other way to close.
+- **The keyboard** is left to iOS. The webview scrolls a focused field into view.
+- **The bar above the keyboard**, with arrows and a ✓, is hidden, because native apps don't have it.
+  Asked for after trying the form on the iPhone. A number keyboard has no key to close it, so in the
+  app `NativeProvider` closes the keyboard on a tap outside the field or a drag down. Dragging up keeps
+  it open, to reach the next field.
 - **Safe areas:** the app takes care of the top and bottom. With the phone on its side, a site has to
   use `env(safe-area-inset-left)` and `right` itself, as the demo does.
 - `expo prebuild` clears the `ios` folder in SDK 58, including the signing team set in Xcode.
 
 ### Sheets
 
-Not tried by hand yet. Unit tests cover the page logic, and Playwright the messages of a saved form.
+Tried by hand on the iPhone and approved on 23 December 2026. Unit tests cover the page logic, and Playwright the messages of a saved form.
 
 - `open: "sheet"` in the shell config. A sheet is one more page in its tab's stack, shown by
   `react-native-screens` as an iOS page sheet, so `router.back()`, the error screen and recovery work

@@ -124,16 +124,18 @@ screen working, and swiping back from an order feels the same as from About.
 Built in four groups: reliability, startup and appearance, sheets, haptics. An item is ticked once it
 has been tried by hand on the iPhone.
 
-All of it is built and installed. The unticked items are waiting to be tried by hand. The demo has a
-Debug page under Settings that crashes a page or answers with a server error.
+Everything was tried by hand on 23 December 2026. The bar above the keyboard was the only complaint. It
+is now hidden, and that change is waiting to be tried.
 
-- [ ] Forms as native sheets, each with its own temporary webview
-- [ ] `broadcast` and `useBroadcast`, so saving in a sheet refreshes the pages behind it
-- [ ] Demo: New order and Edit order sheets. Saving an edit updates the detail page and the list
-- [ ] `haptic()`
-- [ ] Dark mode with no white flash
+The demo has a Debug page under Settings that crashes a page or answers with a server error.
+
+- [x] Forms as native sheets, each with its own temporary webview
+- [x] `broadcast` and `useBroadcast`, so saving in a sheet refreshes the pages behind it
+- [x] Demo: New order and Edit order sheets. Saving an edit updates the detail page and the list
+- [x] `haptic()`
+- [x] Dark mode with no white flash
 - [x] Native error screen with Retry
-- [ ] Splash screen until the first page is ready, with a timeout
+- [x] Splash screen until the first page is ready, with a timeout
 - [x] Recovery when the system kills a webview
 - [ ] Safe areas and the keyboard
 - [x] A cap on live webviews, since every open page now has one

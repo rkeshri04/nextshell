@@ -4,6 +4,7 @@ import { PROTOCOL_VERSION } from "@nextshell/protocol";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useTransition } from "react";
 import { isNative, onNativeMessage, postToNative } from "./bridge";
+import { closeKeyboardOnTouch } from "./keyboard";
 import { trackPresses } from "./presses";
 import { restoreScroll, trackScroll } from "./scroll";
 
@@ -32,7 +33,11 @@ export function NativeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!isNative()) return;
-    const stops = [trackPresses(), trackScroll((y) => postToNative({ type: "scroll", y }))];
+    const stops = [
+      trackPresses(),
+      closeKeyboardOnTouch(),
+      trackScroll((y) => postToNative({ type: "scroll", y })),
+    ];
     return () => {
       for (const stop of stops) stop();
     };

@@ -203,6 +203,9 @@ export function WebPage({
         setBuiltInZoomControls={false} // Android
         // Lets the page scroll clear of the tab bar without any CSS from the site.
         contentInsetAdjustmentBehavior="automatic"
+        // Native apps have no bar with arrows and a ✓ above the keyboard. `NativeProvider` closes the
+        // keyboard instead, on a tap outside the field or a drag down.
+        hideKeyboardAccessoryView
         // Left unset, react-native-webview passes 0 to iOS and scrolling loses its momentum.
         decelerationRate="normal"
         style={[styles.fill, { backgroundColor }]}
