@@ -60,8 +60,9 @@ button.row {
   background: none;
   font: inherit;
 }
-a.row:active,
-button.row:active {
+/* In the app, `:active` flashes when a scroll pauses, so nextshell sets `data-pressed` instead. */
+html:not([data-native]) :is(a, button).row:active,
+.row[data-pressed] {
   background: var(--press);
 }
 .muted {

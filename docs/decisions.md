@@ -161,6 +161,13 @@ browser. CSS `touch-action` alone let some pinches through.
 Text can't be selected in the app, except in text fields. The app adds the style itself, so sites need
 no CSS and stay selectable in a browser. A site can allow it for an element with `user-select: text`.
 
+### Highlighting a pressed row
+
+With `:active`, rows lit up at the start of a scroll and again whenever the finger paused. Reported by
+hand on the iPhone. In the app, `NativeProvider` sets `data-pressed` on the pressed link or button
+instead: after 150 ms, or on release for a quick tap, and never again in a touch that has moved. Sites
+style `[data-pressed]` and limit `:active` to browsers with `html:not([data-native])`.
+
 ## Scrolling
 
 `decelerationRate="normal"` must be set on the webview. When it is missing, the native default is 0,

@@ -86,3 +86,39 @@ test("going back restores the scroll position", async ({ page }) => {
   await page.goBack();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrollY);
 });
+
+test("inside the app, a row is highlighted by a press but not by a scroll", async ({ browser }) => {
+  const context = await browser.newContext({ userAgent: "Test NextShell/1", hasTouch: true });
+  const page = await context.newPage();
+  await page.goto("/");
+  const row = page.getByRole("link", { name: "#1099" });
+  const pointer = (type: string, clientY: number) =>
+    row.dispatchEvent(type, { pointerType: "touch", isPrimary: true, clientX: 50, clientY });
+  await expect(page.locator("html")).toHaveAttribute("data-native", "");
+  await page.waitForLoadState("networkidle");
+
+  await pointer("pointerdown", 100);
+  await expect(row).toHaveAttribute("data-pressed", "");
+  await pointer("pointermove", 120);
+  await expect(row).not.toHaveAttribute("data-pressed");
+
+  // The finger pauses, then moves a little.
+  await page.waitForTimeout(300);
+  await pointer("pointermove", 121);
+  await page.waitForTimeout(300);
+  await expect(row).not.toHaveAttribute("data-pressed");
+  await pointer("pointercancel", 121);
+
+  // A scroll that starts at once never highlights the row.
+  await pointer("pointerdown", 100);
+  await pointer("pointercancel", 100);
+  await page.waitForTimeout(300);
+  await expect(row).not.toHaveAttribute("data-pressed");
+
+  // A quick tap highlights it briefly.
+  await pointer("pointerdown", 100);
+  await pointer("pointerup", 100);
+  await expect(row).toHaveAttribute("data-pressed", "");
+  await expect(row).not.toHaveAttribute("data-pressed");
+  await context.close();
+});

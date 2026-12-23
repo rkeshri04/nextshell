@@ -3,7 +3,8 @@
 import { PROTOCOL_VERSION } from "@nextshell/protocol";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useTransition } from "react";
-import { onNativeMessage, postToNative } from "./bridge";
+import { isNative, onNativeMessage, postToNative } from "./bridge";
+import { trackPresses } from "./presses";
 
 export function NativeProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -24,6 +25,8 @@ export function NativeProvider({ children }: { children: ReactNode }) {
     if (wasOpening.current && !isOpening) postToNative({ type: "opened" });
     wasOpening.current = isOpening;
   }, [isOpening]);
+
+  useEffect(() => (isNative() ? trackPresses() : undefined), []);
 
   return children;
 }
