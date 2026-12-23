@@ -50,7 +50,7 @@ export default function LiveActivityPage() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       setRunning(next);
       await liveActivity
-        .call("update", { id: activity, content: describeBaking(next) })
+        .call("update", { id: activity, content: describeBaking(next, location.origin) })
         .catch(showError);
     });
     return () => {
@@ -72,7 +72,7 @@ export default function LiveActivityPage() {
     run(async () => {
       const from = Date.now();
       const baking = { from, to: from + MINUTES * 60_000, count: 6 };
-      const content = describeBaking(baking);
+      const content = describeBaking(baking, location.origin);
       const { id } = await liveActivity.call("start", { content, path: "/live-activity" });
       save({ ...baking, id });
     });
@@ -80,7 +80,10 @@ export default function LiveActivityPage() {
   const change = (now: Running) =>
     run(async () => {
       const next = { ...now, count: now.count + 1 };
-      await liveActivity.call("update", { id: now.id, content: describeBaking(next) });
+      await liveActivity.call("update", {
+        id: now.id,
+        content: describeBaking(next, location.origin),
+      });
       save(next);
     });
 

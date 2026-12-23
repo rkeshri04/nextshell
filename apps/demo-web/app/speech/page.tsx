@@ -1,8 +1,10 @@
 "use client";
 
+import type { LiveActivityPlugin } from "@nextshell/live-activity/web";
 import type { SpeechPlugin, SpeechSession } from "@nextshell/speech/web";
-import { usePlugin } from "@nextshell/web";
+import { type PluginHandle, usePlugin } from "@nextshell/web";
 import { Fragment, useEffect, useState } from "react";
+import { describeRecording } from "../../lib/live-activity";
 import { clearPieces, formatTime, loadPieces, type Piece, savePiece } from "../../lib/speech";
 
 const LANGUAGES = ["en-US", "de-DE", "es-ES", "fr-FR"];
@@ -14,8 +16,19 @@ const REASONS = {
   language: "another language",
 };
 
+/** Where the ID of the recording's Live Activity is kept, which can outlive this page. */
+const ACTIVITY_KEY = "recording";
+
+async function endActivity(liveActivity: PluginHandle<LiveActivityPlugin> | null) {
+  const id = localStorage.getItem(ACTIVITY_KEY);
+  if (!id) return;
+  localStorage.removeItem(ACTIVITY_KEY);
+  await liveActivity?.call("end", { id });
+}
+
 export default function SpeechPage() {
   const speech = usePlugin<SpeechPlugin>("speech");
+  const liveActivity = usePlugin<LiveActivityPlugin>("live-activity");
   const [session, setSession] = useState<SpeechSession | null>(null);
   const [language, setLanguage] = useState("en-US");
   const [pieces, setPieces] = useState<Piece[]>([]);
@@ -26,16 +39,16 @@ export default function SpeechPage() {
 
   useEffect(() => {
     if (!speech) return;
+    const showError = ({ message }: Error) => setNote(message);
     // The session may have been started by an earlier page, or gone on while this one was asleep.
     const refresh = () => {
       if (document.hidden) return;
-      speech.call("getSession").then(
-        (running) => {
-          setSession(running);
-          if (running) setLanguage(running.language);
-        },
-        ({ message }) => setNote(message),
-      );
+      speech.call("getSession").then((running) => {
+        setSession(running);
+        if (running) setLanguage(running.language);
+        // The app was closed, which ends a recording but not what the island shows.
+        else endActivity(liveActivity).catch(showError);
+      }, showError);
     };
     setPieces(loadPieces());
     refresh();
@@ -53,12 +66,18 @@ export default function SpeechPage() {
         else if (progress < 1) setNote(`Downloading: ${Math.round(progress * 100)}%`);
         else setNote("Downloaded. Start again.");
       }),
+      liveActivity?.on("press", ({ activity, error }) => {
+        // Throwing keeps it for the page it is meant for.
+        if (activity !== localStorage.getItem(ACTIVITY_KEY)) throw new Error("Not this page's");
+        if (error) setNote(error);
+        refresh();
+      }),
     ];
     return () => {
       document.removeEventListener("visibilitychange", refresh);
-      for (const stop of stops) stop();
+      for (const stop of stops) stop?.();
     };
-  }, [speech]);
+  }, [speech, liveActivity]);
 
   if (!speech) return <p className="detail muted">Speech can only be written down in the app.</p>;
 
@@ -86,7 +105,12 @@ export default function SpeechPage() {
 
   const start = () =>
     run(async () => {
-      if (await hasLanguage(language)) await speech.call("start", { language });
+      if (!(await hasLanguage(language))) return;
+      await speech.call("start", { language });
+      if (!liveActivity) return;
+      const content = describeRecording(Date.now());
+      const { id } = await liveActivity.call("start", { content, path: "/speech" });
+      localStorage.setItem(ACTIVITY_KEY, id);
     });
 
   const stop = () =>
@@ -94,6 +118,7 @@ export default function SpeechPage() {
       await speech.call("stop");
       setPartial("");
       setLevel(0);
+      await endActivity(liveActivity);
     });
 
   const changeLanguage = (next: string) =>

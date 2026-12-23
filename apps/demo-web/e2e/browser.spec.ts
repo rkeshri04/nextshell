@@ -509,3 +509,85 @@ test("inside the app, a page starts a Live Activity, and a tap on its button cha
   expect(await calls("end")).toEqual([{ id: "a" }]);
   await context.close();
 });
+
+test("inside the app, a recording shows a Live Activity whose button stops it without the page", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    userAgent: "Test NextShell/1 NextShellPlugins/speech,live-activity",
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  // Plays the app, with one session and one activity at most.
+  await page.addInitScript(() => {
+    const calls: { name: string; args: unknown }[] = [];
+    const confirmed: number[] = [];
+    const app = { isRunning: false };
+    const send = (detail: object) =>
+      window.dispatchEvent(new CustomEvent("nextshell:message", { detail }));
+    const postMessage = (json: string) => {
+      const { type, plugin, id, method, args, seq } = JSON.parse(json);
+      if (type === "confirm") confirmed.push(seq);
+      if (type !== "call") return;
+      const name = `${plugin}.${method}`;
+      calls.push({ name, args });
+      if (name === "speech.start") app.isRunning = true;
+      if (name === "speech.stop") app.isRunning = false;
+      const session = { session: "1-a", language: "en-US", isMuted: false, elapsed: 0 };
+      const values: Record<string, unknown> = {
+        "speech.isSupported": { isSupported: true, needsDownload: false },
+        "speech.start": { session: "1-a" },
+        "speech.getSession": app.isRunning ? { ...session, problem: null } : null,
+        "live-activity.start": { id: "a" },
+      };
+      setTimeout(() => send({ type: "result", plugin, id, value: values[name] }));
+    };
+    const ReactNativeWebView = { postMessage };
+    Object.assign(window, { app, calls, confirmed, nextshellKey: "secret", ReactNativeWebView });
+  });
+  type App = {
+    app: { isRunning: boolean };
+    calls: { name: string; args: unknown }[];
+    confirmed: number[];
+  };
+  const calls = (name: string) =>
+    page.evaluate(
+      (n) => (window as unknown as App).calls.filter((c) => c.name === n).map((c) => c.args),
+      name,
+    );
+  const press = (activity: string, seq: number) =>
+    page.evaluate(
+      ([id, number]) => {
+        const data = { activity: id, button: "stop", at: Date.now() };
+        const event = { type: "event", plugin: "live-activity", event: "press", data, seq: number };
+        window.dispatchEvent(new CustomEvent("nextshell:message", { detail: event }));
+      },
+      [activity, seq] as const,
+    );
+
+  await page.goto("/speech");
+  await page.getByRole("button", { name: "Start" }).tap();
+  await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
+  const action = expect.objectContaining({ call: { plugin: "speech", method: "stop" } });
+  expect(await calls("live-activity.start")).toEqual([
+    { path: "/speech", content: expect.objectContaining({ actions: { stop: action } }) },
+  ]);
+
+  // Someone else's tap stays with the app. This page's own has already stopped the recording.
+  await press("other", 1);
+  await page.evaluate(() => {
+    (window as unknown as App).app.isRunning = false;
+  });
+  await press("a", 2);
+  await expect(page.getByRole("button", { name: "Start" })).toBeVisible();
+  expect(await calls("speech.stop")).toEqual([]);
+  await expect.poll(() => page.evaluate(() => (window as unknown as App).confirmed)).toEqual([2]);
+
+  // Stopped on the page, the activity goes too.
+  await page.getByRole("button", { name: "Start" }).tap();
+  await page.getByRole("button", { name: "Stop" }).tap();
+  await expect(page.getByRole("button", { name: "Start" })).toBeVisible();
+  expect(await calls("speech.stop")).toHaveLength(1);
+  await expect.poll(() => calls("live-activity.end")).toEqual([{ id: "a" }, { id: "a" }]);
+  await context.close();
+});
