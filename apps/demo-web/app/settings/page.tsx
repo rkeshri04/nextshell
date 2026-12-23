@@ -1,0 +1,42 @@
+import { Link } from "@nextshell/web";
+
+const settings = [
+  "Notifications",
+  "Currency",
+  "Language",
+  "Time zone",
+  "Tax",
+  "Shipping",
+  "Payments",
+  "Receipts",
+  "Staff",
+  "Printers",
+  "Locations",
+  "Privacy",
+  "Exports",
+  "Integrations",
+];
+
+export default function SettingsPage() {
+  return (
+    <main>
+      <ul className="list">
+        {settings.map((name) => (
+          <li className="row" key={name}>
+            {name}
+          </li>
+        ))}
+        <li>
+          <Link className="row" href="/">
+            All orders
+          </Link>
+        </li>
+        <li>
+          <Link className="row" href="/about">
+            About
+          </Link>
+        </li>
+      </ul>
+    </main>
+  );
+}

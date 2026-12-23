@@ -4,9 +4,6 @@ import { orders } from "../lib/orders";
 export default function OrdersPage() {
   return (
     <main>
-      <nav>
-        <h1>Orders</h1>
-      </nav>
       <ul className="list">
         {orders.map((order) => (
           <li key={order.id}>

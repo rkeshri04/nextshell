@@ -5,7 +5,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const order = await getOrder((await params).id);
   if (!order) notFound();
   return (
-    <>
+    <main>
       <div className="detail">
         <h1>{order.customer}</h1>
         <p className="muted">
@@ -20,6 +20,6 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           </li>
         ))}
       </ul>
-    </>
+    </main>
   );
 }

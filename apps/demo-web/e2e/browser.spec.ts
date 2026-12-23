@@ -7,7 +7,9 @@ test("works as an ordinary website", async ({ page }) => {
   await expect(page).toHaveURL("/orders/1100");
   await expect(page.getByRole("heading", { name: "Ada Park" })).toBeVisible();
   await page.getByRole("link", { name: "Orders" }).tap();
-  await expect(page.getByRole("heading", { name: "Orders" })).toBeVisible();
+  await expect(page).toHaveURL("/");
+  await page.getByRole("link", { name: "Settings" }).tap();
+  await expect(page).toHaveURL("/settings");
 });
 
 test("inside the app, a tap asks the app and Next.js opens its answer", async ({ browser }) => {
