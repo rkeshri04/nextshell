@@ -1,25 +1,25 @@
-import { definePlugin } from "@nextshell/native";
-import { checkContent } from "./content";
-import type { LiveActivityContent, LiveActivityPlugin } from "./web";
+import { callPlugin, definePlugin } from "@nextshell/native";
+import { checkContent, checkSize, checkStay, type ReadyContent, type Target } from "./content";
+import { createImages, type ImageFiles } from "./images";
+import type { LiveActivityPlugin } from "./web";
 
-/** iOS removes an ended activity from the Lock Screen after this. */
-const MAX_STAY = 4 * 60 * 60;
 /** Taps from long ago are of no use to a page. */
 const MAX_KEPT = 50;
 
 export type Activity = {
   getId(): string;
-  update(content: LiveActivityContent): Promise<void>;
+  update(content: ReadyContent): Promise<void>;
   /** Without a time, it goes away at once. */
-  end(until?: Date, content?: LiveActivityContent): Promise<void>;
+  end(until?: Date, content?: ReadyContent): Promise<void>;
 };
 
 /** What the phone has to do, so the rest can be tested without one. */
 export type Activities = {
-  start(content: LiveActivityContent, url?: string): Activity;
+  start(content: ReadyContent, url?: string): Activity;
   /** Those still showing, also from before the app was closed. */
   getAll(): Activity[];
-  onPress(listener: (activity: string, button: string, at: number) => void): void;
+  /** `target` is what the layout has put in the button. */
+  onPress(listener: (activity: string, target: string, at: number) => void): void;
 };
 
 type Args = Record<string, unknown>;
@@ -34,51 +34,124 @@ function getId({ id }: Args) {
 }
 
 /** `getPageUrl` turns a page's path into a link that opens it in the app. */
-export function createLiveActivity(activities: Activities, getPageUrl: (path: string) => string) {
+export function createLiveActivity(
+  activities: Activities,
+  files: ImageFiles,
+  getPageUrl: (path: string) => string,
+) {
+  const images = createImages(files);
+  /** Goes up on sign-out. What was begun before it belongs to the account that has left. */
+  let signOuts = 0;
+  let updates = 0;
+  /** The number of each activity's newest update that is still waiting for its images. */
+  const newest = new Map<string, number>();
+  /** The buttons whose action is running, so a second tap doesn't run it again. */
+  const running = new Set<string>();
+
   const find = (id: string) => activities.getAll().find((activity) => activity.getId() === id);
+
+  /** Checks what the site sent, and downloads its images. */
+  async function prepare(value: unknown) {
+    const before = signOuts;
+    const content = await images.prepare(checkContent(value));
+    if (signOuts !== before) throw new Error("Signed out");
+    checkSize(content);
+    return content;
+  }
+
+  async function show(id: string, content: ReadyContent) {
+    // Anything older that still waits for its images is out of date.
+    newest.delete(id);
+    const activity = find(id);
+    if (!activity) throw new Error("This activity has ended");
+    await activity.update(content);
+  }
+
+  /** The user or iOS may have ended it already, which is what was asked for. */
+  const end = async (id: string, stayFor: number, content?: ReadyContent) =>
+    find(id)?.end(stayFor ? new Date(Date.now() + stayFor * 1000) : undefined, content);
 
   const plugin = definePlugin<LiveActivityPlugin>({
     name: "live-activity",
     maxKept: MAX_KEPT,
     methods: {
-      start(args) {
+      async start(args) {
         const { content, path } = getArgs(args);
         if (path !== undefined && typeof path !== "string") {
           throw new Error("path has to be a string");
         }
         const url = path === undefined ? undefined : getPageUrl(path);
-        return { id: activities.start(checkContent(content), url).getId() };
+        return { id: activities.start(await prepare(content), url).getId() };
       },
       async update(args) {
         const id = getId(getArgs(args));
-        const content = checkContent(getArgs(args).content);
-        const activity = find(id);
-        if (!activity) throw new Error("This activity has ended");
-        await activity.update(content);
+        const update = ++updates;
+        newest.set(id, update);
+        try {
+          const content = await prepare(getArgs(args).content);
+          if (newest.get(id) === update) await show(id, content);
+        } finally {
+          if (newest.get(id) === update) newest.delete(id);
+        }
       },
       async end(args) {
         const id = getId(getArgs(args));
         const { content, stayFor = 0 } = getArgs(args);
-        if (typeof stayFor !== "number" || !(stayFor >= 0 && stayFor <= MAX_STAY)) {
-          throw new Error(`stayFor has to be a number of seconds from 0 to ${MAX_STAY}`);
-        }
-        const last = content === undefined ? undefined : checkContent(content);
-        // The user or iOS may have ended it already, which is what was asked for.
-        await find(id)?.end(stayFor ? new Date(Date.now() + stayFor * 1000) : undefined, last);
+        checkStay(stayFor, "stayFor");
+        await end(
+          id,
+          stayFor as number,
+          content === undefined ? undefined : await prepare(content),
+        );
       },
       getActive: () => ({ ids: activities.getAll().map((activity) => activity.getId()) }),
     },
     // They may show something of the account that has signed out.
     onSignOut() {
+      signOuts++;
       for (const activity of activities.getAll()) {
         activity.end().catch((error) => console.warn("Couldn't end a Live Activity", error));
       }
+      images.clear();
     },
   });
 
-  activities.onPress((activity, button, at) => {
+  /** The page may be asleep, so the app does what the button says, and tells the page afterwards. */
+  async function press(activity: string, target: string, at: number) {
     // The app may have activities of its own.
-    if (find(activity)) plugin.emit("press", { activity, button, at }, { keep: true });
+    if (!find(activity)) return;
+    const { id: button, call, content, stayFor }: Target = JSON.parse(target);
+    const key = `${activity}/${button}`;
+    if (running.has(key)) return;
+    const before = signOuts;
+    let error: string | undefined;
+    if (call) {
+      running.add(key);
+      try {
+        await callPlugin(call.plugin, call.method, call.args);
+      } catch (cause) {
+        error = cause instanceof Error ? cause.message : String(cause);
+      }
+      running.delete(key);
+    }
+    if (signOuts !== before) return;
+    // Before anything that waits, because iOS may suspend the app at any time.
+    plugin.emit(
+      "press",
+      { activity, button, at, ...(error !== undefined && { error }) },
+      { keep: true },
+    );
+    if (error !== undefined) return;
+    if (stayFor !== undefined) await end(activity, stayFor, content);
+    else if (content) await show(activity, content);
+  }
+
+  activities.onPress((activity, target, at) => {
+    press(activity, target, at).catch((error) =>
+      console.warn("Couldn't handle a tap in a Live Activity", error),
+    );
   });
+  // Left over from before the app was closed.
+  if (activities.getAll().length === 0) images.clear();
   return plugin;
 }

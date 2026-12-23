@@ -1,6 +1,7 @@
 import { Button, HStack, Image, ProgressView, Spacer, Text, VStack } from "@expo/ui/swift-ui";
 import {
   activityBackgroundTint,
+  aspectRatio,
   background,
   buttonStyle,
   cornerRadius,
@@ -15,18 +16,20 @@ import {
   opacity,
   padding,
   progressViewStyle,
+  resizable,
   tint,
 } from "@expo/ui/swift-ui/modifiers";
 import type { LiveActivityEnvironment, LiveActivityLayout } from "expo-widgets";
 import type { ReactElement } from "react";
-import type { Box, Colors, Font, LiveActivityContent, Piece } from "./web";
+import type { ReadyContent } from "./content";
+import type { Box, Colors, Font, Piece } from "./web";
 
 /**
  * Draws whatever content the site has sent. `expo-widgets` turns this function into text and runs it in
  * the widget extension, so it can't use anything from outside itself except the imports above.
  */
 export function Layout(
-  content: LiveActivityContent,
+  content: ReadyContent,
   environment: LiveActivityEnvironment,
 ): LiveActivityLayout {
   "widget";
@@ -57,11 +60,37 @@ export function Layout(
     return modifiers;
   }
 
+  /** What the app gets when the button is tapped. This way it needn't remember anything itself. */
+  function getTarget(id: string) {
+    const { call, content: next, stayFor } = content.actions?.[id] ?? {};
+    const shown = next && Object.assign({}, next, { folder: content.folder });
+    return JSON.stringify({ id, call, content: shown, stayFor });
+  }
+
   function draw(piece: Piece, isIsland: boolean): ReactElement {
     if (typeof piece === "string") {
       return <Text modifiers={getFontModifiers({}, isIsland)}>{piece}</Text>;
     }
     if ("spacer" in piece) return <Spacer />;
+
+    if ("image" in piece) {
+      const { image, width, height, radius = 0, padding: space, opacity: alpha, fill } = piece;
+      const around = { padding: space, opacity: alpha, fill, background: piece.background };
+      return (
+        <Image
+          uiImage={`${content.folder}${image}`}
+          modifiers={[
+            resizable(),
+            aspectRatio({ contentMode: "fill" }),
+            frame({ width, height }),
+            // Also cuts off what doesn't fit.
+            cornerRadius(radius),
+            ...getBoxModifiers(around, isIsland),
+          ]}
+        />
+      );
+    }
+
     const box = getBoxModifiers(piece, isIsland);
 
     if ("text" in piece) {
@@ -136,7 +165,7 @@ export function Layout(
       const styles = { plain: "plain", tinted: "bordered", filled: "borderedProminent" } as const;
       return (
         <Button
-          target={id}
+          target={getTarget(id)}
           modifiers={[
             buttonStyle(styles[look]),
             ...(color ? [tint(pickColor(color, isIsland))] : []),

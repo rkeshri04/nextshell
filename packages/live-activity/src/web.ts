@@ -51,6 +51,11 @@ export type Piece =
   /** The same as `{ text }`. */
   | string
   | (Box & Font & { text: string; lines?: number })
+  /**
+   * A picture by its full address, which the app downloads once and keeps for as long as it runs. It fills
+   * its size and is cut off where it doesn't fit.
+   */
+  | (Box & { image: string; width: number; height: number })
   /** An icon, by its SF Symbols name. */
   | (Box & Font & { symbol: string })
   /** Counts up `from` a moment, or down `to` one, also while the app is asleep. */
@@ -61,7 +66,7 @@ export type Piece =
       shape?: "bar" | "circle";
       color?: Colors;
     })
-  /** Sends a `press` event with this `id`. */
+  /** Sends a `press` event with this `id`, and runs the action with this `id` first. */
   | (Box & {
       button: Piece;
       id: string;
@@ -72,6 +77,19 @@ export type Piece =
   | (Box & { column: Piece[]; gap?: number; align?: "left" | "center" | "right" })
   /** Pushes the pieces around it apart. */
   | { spacer: true };
+
+/**
+ * What a button does in the app itself, because the page may be asleep. If the call fails, nothing else
+ * happens, and the `press` event says why.
+ */
+export type ButtonAction = {
+  /** One of the app's plugins, such as `speech` and its `stop`. */
+  call?: { plugin: string; method: string; args?: unknown };
+  /** What the activity shows next. */
+  content?: LiveActivityContent;
+  /** Ends the activity, as in `end()`. */
+  stayFor?: number;
+};
 
 /** What an activity shows in each place. Without a piece, that place is empty. */
 export type LiveActivityContent = {
@@ -86,6 +104,8 @@ export type LiveActivityContent = {
   minimal?: Piece;
   /** The island when held. `leading` and `trailing` are beside the camera. */
   expanded?: { leading?: Piece; center?: Piece; trailing?: Piece; bottom?: Piece };
+  /** By the `id` of the button. A button in several places needs only one. */
+  actions?: Record<string, ButtonAction>;
 };
 
 /** For `usePlugin<LiveActivityPlugin>("live-activity")`. */
@@ -107,7 +127,10 @@ export type LiveActivityPlugin = {
     getActive(): { ids: string[] };
   };
   events: {
-    /** Someone tapped a button. Kept until a page has handled it. */
-    press: { activity: string; button: string; at: number };
+    /**
+     * Someone tapped a button, and its action has run. `error` says why its call failed. Kept until a page
+     * has handled it.
+     */
+    press: { activity: string; button: string; at: number; error?: string };
   };
 };

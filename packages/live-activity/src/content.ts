@@ -1,10 +1,17 @@
-import type { LiveActivityContent } from "./web";
+import type { ButtonAction, LiveActivityContent, Piece } from "./web";
 
 /**
  * iOS allows 4096 bytes for everything about an activity. The rest is for what `expo-widgets` adds
  * around the content.
  */
 export const MAX_BYTES = 3900;
+/** iOS removes an ended activity from the Lock Screen after this many seconds. */
+const MAX_STAY = 4 * 60 * 60;
+
+/** Content whose images are names of files in `folder`, which would take up more in each of them. */
+export type ReadyContent = LiveActivityContent & { folder?: string };
+/** What the layout puts in a button, as JSON, and the app gets back when it is tapped. */
+export type Target = ButtonAction & { id: string };
 
 const COLOR_NAMES =
   "primary secondary white black gray red orange yellow green mint teal cyan blue indigo purple pink brown clear";
@@ -26,6 +33,11 @@ const text: Check = (value, at) => {
 };
 const name: Check = (value, at) => {
   if (typeof value !== "string" || !value) fail(at, "has to be a string that isn't empty");
+};
+const address: Check = (value, at) => {
+  if (typeof value !== "string" || !/^https?:\/\/\S+$/i.test(value)) {
+    fail(at, "has to be a full address, like https://shop.example/logo.png");
+  }
 };
 const boolean: Check = (value, at) => {
   if (typeof value !== "boolean") fail(at, "has to be true or false");
@@ -108,6 +120,7 @@ const spacer: Check = (value, at) => {
 /** Each kind of piece, by the key that tells it apart. */
 const KINDS: Record<string, { required: Fields; optional: Fields }> = {
   text: { required: { text }, optional: { ...box, ...font, lines: between(1, 20) } },
+  image: { required: { image: address, width: size, height: size }, optional: box },
   symbol: { required: { symbol: name }, optional: { ...box, ...font } },
   timer: { required: { timer }, optional: { ...box, ...font } },
   progress: { required: { progress }, optional: { ...box, shape: oneOf("bar", "circle"), color } },
@@ -139,21 +152,80 @@ function piece(value: unknown, at: string) {
 const expanded: Check = (value, at) =>
   object(value, at, {}, { leading: piece, center: piece, trailing: piece, bottom: piece });
 
-/** `expo-widgets` puts the content's JSON in a string, so its quotes and slashes take up more. */
-function countBytes(content: unknown) {
-  const json = JSON.stringify(JSON.stringify(content)).replaceAll("/", "\\/");
-  return new TextEncoder().encode(json).length;
+/** Whether an ended activity can stay on the Lock Screen for this long. */
+export const checkStay = between(0, MAX_STAY);
+
+const call: Check = (value, at) => object(value, at, { plugin: name, method: name });
+const actions: Check = (value, at) => {
+  if (!isObject(value)) fail(at, "has to be an object");
+  for (const [id, action] of Object.entries(value)) {
+    object(action, `${at}.${id}`, {}, { call, content, stayFor: checkStay });
+  }
+};
+
+const content: Check = (value, at) => {
+  object(
+    value,
+    at,
+    { lockScreen: piece },
+    {
+      background: color,
+      compactLeading: piece,
+      compactTrailing: piece,
+      minimal: piece,
+      expanded,
+      actions,
+    },
+  );
+  const checked = value as LiveActivityContent;
+  const ids = new Set(getPieces(checked).map((part) => ("button" in part ? part.id : undefined)));
+  for (const id of Object.keys(checked.actions ?? {})) {
+    if (!ids.has(id)) fail(`${at}.actions.${id}`, "has no button with this id");
+  }
+};
+
+/** A piece and all those inside it, without plain strings. */
+function unfold(part?: Piece): Exclude<Piece, string>[] {
+  if (part === undefined || typeof part === "string") return [];
+  let inside: Piece[] = [];
+  if ("button" in part) inside = [part.button];
+  else if ("row" in part) inside = part.row;
+  else if ("column" in part) inside = part.column;
+  return [part, ...inside.flatMap(unfold)];
+}
+
+function getPieces({ expanded: held = {}, ...places }: LiveActivityContent) {
+  return [
+    places.lockScreen,
+    places.compactLeading,
+    places.compactTrailing,
+    places.minimal,
+    held.leading,
+    held.center,
+    held.trailing,
+    held.bottom,
+  ].flatMap(unfold);
+}
+
+/** Also those that a button shows next. */
+export function getImages(from: LiveActivityContent): Extract<Piece, { image: string }>[] {
+  return [
+    ...getPieces(from).filter((part) => "image" in part),
+    ...Object.values(from.actions ?? {}).flatMap((next) =>
+      next.content ? getImages(next.content) : [],
+    ),
+  ];
 }
 
 /** Content comes from a website, and a mistake in it would otherwise only show as an empty island. */
 export function checkContent(value: unknown): LiveActivityContent {
-  object(
-    value,
-    "content",
-    { lockScreen: piece },
-    { background: color, compactLeading: piece, compactTrailing: piece, minimal: piece, expanded },
-  );
-  const bytes = countBytes(value);
-  if (bytes > MAX_BYTES) fail("content", `is too large: ${bytes} bytes, and at most ${MAX_BYTES}`);
+  content(value, "content");
   return value as LiveActivityContent;
+}
+
+/** `expo-widgets` puts the content's JSON in a string, so its quotes and slashes take up more. */
+export function checkSize(value: ReadyContent) {
+  const json = JSON.stringify(JSON.stringify(value)).replaceAll("/", "\\/");
+  const bytes = new TextEncoder().encode(json).length;
+  if (bytes > MAX_BYTES) fail("content", `is too large: ${bytes} bytes, and at most ${MAX_BYTES}`);
 }

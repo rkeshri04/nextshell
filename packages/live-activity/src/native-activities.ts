@@ -5,15 +5,15 @@ import {
   type LiveActivityFactory,
 } from "expo-widgets";
 import { Platform } from "react-native";
+import type { ReadyContent } from "./content";
 import { Layout } from "./layout";
 import type { Activities, Activity } from "./plugin";
-import type { LiveActivityContent } from "./web";
 
 // Also hands the layout to the widget extension, so this has to run each time the app starts.
-const factory: LiveActivityFactory<LiveActivityContent> | undefined =
+const factory: LiveActivityFactory<ReadyContent> | undefined =
   Platform.OS === "ios" ? createLiveActivity("NextshellLiveActivity", Layout) : undefined;
 
-const wrap = (activity: LiveActivity<LiveActivityContent>): Activity => ({
+const wrap = (activity: LiveActivity<ReadyContent>): Activity => ({
   getId: () => activity.getId(),
   update: (content) => activity.update(content),
   end: (until, content) => activity.end(until ? { after: until } : "immediate", content),
