@@ -1,4 +1,4 @@
-import { Link, NativeProvider, NativeScript } from "@nextshell/web";
+import { Link, NativeProvider, NativeScript, NativeTheme } from "@nextshell/web";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
@@ -19,6 +19,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body>
         <NativeProvider>
+          <NativeTheme background="var(--bg)" text="var(--text)" tint="var(--tint)" />
           <nav>
             <Link href="/">Orders</Link>
             <Link href="/settings">Settings</Link>

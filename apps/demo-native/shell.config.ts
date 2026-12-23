@@ -11,5 +11,7 @@ export default defineShell({
     { path: "/about", open: "native" },
     { path: "/orders/new", open: "sheet" },
     { path: "/orders/:id/edit", open: "sheet" },
+    { path: "/debug/no-header", header: false },
+    { path: "/debug/full-screen", fullScreen: true },
   ],
 });

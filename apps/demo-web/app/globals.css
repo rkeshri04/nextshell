@@ -4,6 +4,7 @@
   --muted: #6b6b70;
   --line: #e4e4e8;
   --press: #f0f0f3;
+  --tint: oklch(0.55 0.2 265);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -12,6 +13,7 @@
     --muted: #98989f;
     --line: #2a2a2e;
     --press: #1c1c1f;
+    --tint: oklch(0.7 0.16 265);
   }
 }
 * {
@@ -106,6 +108,21 @@ html:not([data-native]) :is(a, button).row:active,
   background: var(--text);
   color: var(--bg);
   font: inherit;
+}
+.page-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.page-header button {
+  display: flex;
+  padding: 8px;
+  border: 0;
+  background: none;
+  color: var(--tint);
 }
 .bone {
   height: 20px;

@@ -288,3 +288,65 @@ test("inside the app, signing out and in tells the app", async ({ browser }) => 
   await expect.poll(sent).toContainEqual({ type: "session", signedIn: true });
   await context.close();
 });
+
+test("inside the app, a page can change its bars, colors and back button", async ({ browser }) => {
+  const context = await browser.newContext({ userAgent: "Test NextShell/1", hasTouch: true });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    const sent: string[] = [];
+    Object.assign(window, {
+      sent,
+      ReactNativeWebView: { postMessage: (m: string) => sent.push(m) },
+    });
+  });
+  const sent = () =>
+    page.evaluate(() => (window as unknown as { sent: string[] }).sent.map((m) => JSON.parse(m)));
+  const receive = (detail: object) =>
+    page.evaluate(
+      (d) => window.dispatchEvent(new CustomEvent("nextshell:message", { detail: d })),
+      detail,
+    );
+  const themes = async () => (await sent()).filter(({ type }) => type === "theme");
+
+  await page.goto("/debug/no-header");
+  await expect.poll(sent).toContainEqual({ type: "ready", protocol: 1 });
+
+  // The site writes its tint as oklch() in a variable.
+  const [theme] = await themes();
+  expect(theme).toMatchObject({
+    colors: { background: "#ffffff", text: "#111111" },
+    isDark: false,
+  });
+  expect(theme.colors.tint).toMatch(/^#[0-9a-f]{6}$/);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect
+    .poll(async () => (await themes()).at(-1))
+    .toMatchObject({
+      colors: { background: "#000000" },
+      isDark: true,
+    });
+  await page.evaluate(() => document.documentElement.style.setProperty("--bg", "#ffe600"));
+  await expect
+    .poll(async () => (await themes()).at(-1))
+    .toMatchObject({
+      colors: { background: "#ffe600" },
+      isDark: false,
+    });
+
+  const back = page.getByRole("button", { name: "Back", exact: true });
+  await expect(back).toBeHidden();
+  await receive({ type: "screen", canGoBack: true });
+  await back.tap();
+  await expect.poll(sent).toContainEqual({ type: "back" });
+
+  // `samePage` leaves the app out of it.
+  await page.getByRole("button", { name: "Open Debug here" }).tap();
+  await expect(page).toHaveURL("/debug");
+  expect((await sent()).map(({ type }) => type)).not.toContain("navigate");
+
+  await page.getByRole("button", { name: "Hide the bars" }).tap();
+  await expect.poll(sent).toContainEqual({ type: "fullScreen", isFullScreen: true });
+  await page.getByRole("button", { name: "Show the bars" }).tap();
+  await expect.poll(sent).toContainEqual({ type: "fullScreen", isFullScreen: false });
+  await context.close();
+});

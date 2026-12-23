@@ -1,6 +1,7 @@
 "use client";
 
-import { Link } from "@nextshell/web";
+import { Link, NativeFullScreen } from "@nextshell/web";
+import { useState } from "react";
 
 /** Takes memory until iOS ends this page's process, the same way it does when memory runs low. */
 function crash() {
@@ -17,8 +18,10 @@ function crash() {
 }
 
 export default function DebugPage() {
+  const [isFullScreen, setIsFullScreen] = useState(false);
   return (
     <main>
+      {isFullScreen && <NativeFullScreen />}
       <p className="detail muted">Ways to make pages fail, for testing the app by hand.</p>
       <ul className="list">
         <li>
@@ -35,6 +38,24 @@ export default function DebugPage() {
           <Link className="row" href="/debug/missing">
             Missing page
           </Link>
+        </li>
+      </ul>
+      <p className="detail muted">Pages with other bars around them.</p>
+      <ul className="list">
+        <li>
+          <Link className="row" href="/debug/no-header">
+            Without the app’s header
+          </Link>
+        </li>
+        <li>
+          <Link className="row" href="/debug/full-screen">
+            Full screen
+          </Link>
+        </li>
+        <li>
+          <button type="button" className="row" onClick={() => setIsFullScreen(!isFullScreen)}>
+            {isFullScreen ? "Show the bars again" : "Hide the bars on this page"}
+          </button>
         </li>
       </ul>
     </main>
