@@ -91,8 +91,7 @@ approved, including the header buttons, `router.back()` and a link to a tab that
 `shell.config.ts` is used by the app and by `app.config.ts`. It imports `defineShell` from
 `@nextshell/native/config`, which doesn't load React Native. `app.config.ts` has to import it with the
 `.ts` extension, and Node loads the file itself. Expo's docs suggest `tsx` for this, but it wasn't
-needed on Node 24. Two limits for milestone 4: Node 22 needs 22.18 or later, and Node won't load
-TypeScript from a package installed in `node_modules`, so the published package needs built JavaScript.
+needed on Node 24 or on Node 22.18, the oldest 22 that works.
 
 ### Tabs
 
@@ -243,6 +242,44 @@ Tried by hand on the iPhone and approved on 23 December 2026. Unit tests cover t
 - React Native screens can't send or receive broadcasts yet.
 - `haptic()` plays iOS's selection, impact and notification haptics through `expo-haptics`. In a
   browser it does nothing.
+
+## Milestone 4
+
+### Packages
+
+- Inside this repo everything uses the TypeScript source, so there is nothing to build while working.
+  `publishConfig` in each package points to built JavaScript instead, because Node won't load TypeScript
+  from `node_modules`. Only pnpm applies it, so pack and publish with pnpm, not npm.
+- `tsdown` builds one file per module. In a single file, `"use client"` would cover `NativeScript` too.
+- The protocol package is built into both others and is private, so there are two packages to install.
+- **Nothing is published.** The README's quick start clones the repo. The guide for existing apps builds
+  the packages with `pnpm packages` and installs the files.
+- `expo-splash-screen` and `expo` 58 or later are now peer dependencies of the native package.
+
+### Tailwind
+
+One plugin, `@nextshell/web/tailwind`, serves Tailwind 3 and 4. The variant deliberately has a higher
+specificity than a plain class. Otherwise `md:flex` could beat `native:hidden` with the phone on its side.
+
+### Tested
+
+On 23 December 2026:
+
+- The built web package, installed from its file in a copy of the demo site: all Playwright tests pass on
+  Next.js 15.5.31 with TypeScript 5.9, and on 16.5.3 with TypeScript 6. With TypeScript 6, Next.js 15
+  itself fails to build, on the import of a CSS file.
+- A new site from `create-next-app`, set up by following the guide. It has Tailwind 4 and Cache
+  Components on, and opening pages and header messages worked.
+- `native:` compiled with the real Tailwind 3 and 4 command-line tools, and in unit tests.
+- The README from a fresh clone, on a Mac that already had Xcode, CocoaPods and signing set up. `pnpm ios`
+  chose the signing team itself. The app opened on the iPhone and connected to the site.
+- CI's steps, run by hand on the Mac. Not the workflow itself, which needs a push.
+
+- The app from the guide for existing apps, with the built native package: it type-checks, passes
+  `expo-doctor`, and opened on the iPhone and connected to its site. For that test it was built with
+  `xcodebuild` and signed with the demo's bundle ID. Its screens weren't tried by hand.
+- Not tested: setting up a new Apple ID, certificate or iPhone, choosing the iPhone from the list, or a
+  build signed with another bundle ID. The guide describes those steps from documentation and experience.
 
 ## Scrolling
 

@@ -10,12 +10,12 @@ Test results and the reasons behind decisions are in [decisions.md](decisions.md
 
 ## Status
 
-| Milestone         | Status      |
-| ----------------- | ----------- |
-| 1. Prove the idea | Done        |
-| 2. Core           | Done        |
-| 3. Feel           | Done        |
-| 4. Release-ready  | Not started |
+| Milestone         | Status                             |
+| ----------------- | ---------------------------------- |
+| 1. Prove the idea | Done                               |
+| 2. Core           | Done                               |
+| 3. Feel           | Done                               |
+| 4. Release-ready  | Built, waiting for a check by hand |
 
 **Decided on 23 December 2026: every web page opens as a real iOS screen, using a preloaded webview
 (mode C).** This replaces the earlier decision that day to use one webview per tab (mode A). After
@@ -143,14 +143,25 @@ The demo has a Debug page under Settings that crashes a page or answers with a s
 
 ## Milestone 4: release-ready
 
-- [ ] README with a quick start that works from scratch and a config reference
-- [ ] Guide to adding nextshell to an existing Next.js app
-- [ ] Guide to testing on an iPhone with a free Apple ID, including the 7-day expiry
-- [ ] Known limits, and a placeholder for a side-by-side video
-- [ ] `native:` variant for Tailwind 3 and 4
-- [ ] Check the web package with Next.js 15 as well as 16
-- [ ] MIT license file
-- [ ] CI for lint, types and tests
+- [x] README with a quick start that works from scratch and a config reference
+- [x] Guide to adding nextshell to an existing Next.js app
+- [x] Guide to testing on an iPhone with a free Apple ID, including the 7-day expiry
+- [x] Known limits, and a placeholder for a side-by-side video
+- [x] `native:` variant for Tailwind 3 and 4
+- [x] Check the web package with Next.js 15 as well as 16
+- [x] MIT license file
+- [x] CI for lint, types and tests
+
+Built on 23 December 2026. Following the README from a fresh clone ended with the demo running on the
+iPhone. What was tested is in [decisions.md](decisions.md#milestone-4).
+
+Still open:
+
+- [ ] Try the installed app by hand once more
+- [ ] Watch CI run. It needs a push
+- [ ] Make the repository public, or the `git clone` in the README won't work for others
+- [ ] Record the side-by-side video
+- [ ] Publish the packages to npm, then replace step 1 of the guide for existing apps
 
 **Done when:** following the README from an empty folder ends with the demo on a phone.
 
