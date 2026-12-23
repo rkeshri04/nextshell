@@ -374,8 +374,32 @@ Reported from the product. Unit tests cover the messages; **none of this has bee
 ## Speech in the background
 
 Phase 1 of [plugins and speech](plans/plugins-and-speech.md). The test app is `apps/speech-test`, built
-and installed on the iPhone 14 Pro (iOS 26.6) on 23 December 2026. **The tests haven't been run yet**, so
-there is no result on background recording or text quality.
+and installed on the iPhone 14 Pro (iOS 26.6) on 23 December 2026.
+
+### Decision: `SpeechAnalyzer`
+
+Chosen on 23 December 2026 after a short run of each engine: its text was far better, and it kept going in the
+background. So the speech plugin starts with `SpeechAnalyzer`, and phase 4 of the plan is part of phase 3.
+
+### Results
+
+One run of each engine, from the app's logs. The phone was charging throughout.
+
+| Engine                    | Length | Locked for                | In the background         |
+| ------------------------- | ------ | ------------------------- | ------------------------- |
+| `expo-speech-recognition` | 101 s  | about 30 s at the longest | Kept recording, gave text |
+| `SpeechAnalyzer`          | 115 s  | about 20 s at the longest | Kept recording, gave text |
+
+- The analyzer's count of audio heard stayed level with the clock, and the first engine's recording is as long
+  as its session, so neither lost a stretch.
+- The two runs heard different things. To compare like with like, the first engine's 100 seconds of audio were
+  also run through `SpeechAnalyzer` on the Mac. It kept phrases the first engine dropped or garbled.
+- The first engine stopped with `interrupted` as soon as it first started, while the app wasn't yet active,
+  and worked when started again.
+
+**Not tested:** 30 or 60 minutes locked, running on battery, a phone call, AirPods, another app playing or
+recording, airplane mode, battery use and heat. So the plan's bar of 30 minutes without stopping isn't met
+yet, and the plugin has to be tried against these.
 
 ### Languages on the iPhone
 
@@ -410,7 +434,7 @@ Read by the app from the phone:
 
 The analyzer code that doesn't need a microphone was run on the Mac (macOS 26.7) on a generated clip: both
 sentences came out right, with times, and converting the audio neither lost nor repeated any. The app
-builds, opens on the iPhone and lists the languages. Recording with either engine hasn't been tried.
+builds, opens on the iPhone and lists the languages.
 
 ## Scrolling
 

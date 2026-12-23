@@ -10,12 +10,13 @@ Test results and the reasons behind decisions go in [decisions.md](../decisions.
 
 | Phase                            | Where             | Status                                   |
 | -------------------------------- | ----------------- | ---------------------------------------- |
-| 1. Test speech in the background | a throwaway app   | App built, tests on the iPhone to do     |
+| 1. Test speech in the background | a throwaway app   | Done: `SpeechAnalyzer`, after short runs |
 | 2. Plugin system                 | nextshell         | Not started                              |
-| 3. Speech plugin                 | a new package     | Waits for phases 1 and 2                 |
-| 4. Apple's newer engine          | the speech plugin | Only if phase 1 or real use calls for it |
+| 3. Speech plugin                 | a new package     | Waits for phase 2                        |
+| 4. Apple's newer engine          | the speech plugin | Part of phase 3                          |
 
-Phase 2 is useful even if phase 1 fails.
+The longer tests of phase 1 are still to do. [decisions.md](../decisions.md#speech-in-the-background) lists
+them.
 
 ## The problem
 
@@ -37,7 +38,8 @@ nextshell can't help today. The page and the app share a fixed list of messages
   package, so apps that don't need it don't ask for the microphone.
 - **The site talks only to our plugin**, never to the engine inside it. The engine can then change
   without changing the site.
-- **Start with `expo-speech-recognition` as the engine.** Write our own Swift only if tests show we must.
+- **The engine is `SpeechAnalyzer`**, in Swift of our own. [Phase 1's results](../decisions.md#speech-in-the-background)
+  say why. It needs iOS 26.
 - **The browser's own speech recognition stays** for normal browsers, and for phones and languages the
   plugin doesn't support.
 - **iPhone first.** Android stays untested, as in the rest of nextshell.
