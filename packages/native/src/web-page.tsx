@@ -7,43 +7,35 @@ import {
   type WebToNative,
 } from "@nextshell/protocol";
 import { type Ref, useImperativeHandle, useRef } from "react";
-import { Platform, StyleSheet, useColorScheme } from "react-native";
-import { WebView, type WebViewMessageEvent } from "react-native-webview";
+import { Linking, StyleSheet, useColorScheme } from "react-native";
+import { WebView, type WebViewMessageEvent, type WebViewNavigation } from "react-native-webview";
 
-export type PageHandle = {
+export type WebPageHandle = {
   /** Messages sent before the page has hydrated are queued. */
   send(message: NativeToWeb): void;
-  isReady(): boolean;
-  /** For debugging. Only pass constant or JSON-escaped scripts. */
-  inject(script: string): void;
+  goBack(): void;
 };
+
+export type PageLocation = { pathname: string; canGoBack: boolean };
 
 type Props = {
-  ref?: Ref<PageHandle>;
-  id: string;
-  origin: string;
+  ref?: Ref<WebPageHandle>;
   /** Only the first value is used. Later navigation goes through `send`. */
-  initialPath: string;
-  capabilities: string[];
-  /** False makes this a plain website wrapper: no native mode, and the webview's own back gesture. */
-  native?: boolean;
-  onMessage(id: string, message: WebToNative): void;
+  initialUrl: string;
+  /** Called on every navigation, including in-page ones and swiping back. */
+  onLocationChange(location: PageLocation): void;
+  onMessage(message: WebToNative): void;
 };
 
-export function WebPage({
-  ref,
-  id,
-  origin,
-  initialPath,
-  capabilities,
-  native = true,
-  onMessage,
-}: Props) {
+export function WebPage({ ref, initialUrl, onLocationChange, onMessage }: Props) {
   const webView = useRef<WebView<object>>(null);
-  const source = useRef({ uri: origin + initialPath }).current;
+  const source = useRef({ uri: initialUrl }).current;
   const ready = useRef(false);
   const queue = useRef<NativeToWeb[]>([]);
   const backgroundColor = useColorScheme() === "dark" ? "#000" : "#fff";
+
+  const isOwnSite = (url: string) =>
+    URL.canParse(url) && new URL(url).origin === new URL(source.uri).origin;
 
   const inject = (message: NativeToWeb) =>
     webView.current?.injectJavaScript(toInjectedScript(message));
@@ -53,36 +45,42 @@ export function WebPage({
       if (ready.current) inject(message);
       else queue.current.push(message);
     },
-    isReady: () => ready.current,
-    inject: (script) => webView.current?.injectJavaScript(script),
+    goBack: () => webView.current?.goBack(),
   }));
 
   function handleMessage({ nativeEvent }: WebViewMessageEvent) {
-    if (!URL.canParse(nativeEvent.url) || new URL(nativeEvent.url).origin !== origin) return;
+    if (!isOwnSite(nativeEvent.url)) return;
     const message = parseWebToNative(nativeEvent.data);
-    if (!message) return;
-    if (message.type === "ready") {
-      inject({
-        type: "init",
-        protocol: PROTOCOL_VERSION,
-        platform: Platform.OS === "android" ? "android" : "ios",
-        screenId: id,
-        capabilities,
-      });
+    if (message?.type === "ready") {
       ready.current = true;
       for (const queued of queue.current.splice(0)) inject(queued);
     }
-    onMessage(id, message);
+    if (message) onMessage(message);
+  }
+
+  function handleNavigation({ url, canGoBack }: WebViewNavigation) {
+    if (isOwnSite(url)) onLocationChange({ pathname: new URL(url).pathname, canGoBack });
+  }
+
+  /** Other sites open in the system browser, unless they are embedded in the page. */
+  function shouldLoad({ url, isTopFrame }: { url: string; isTopFrame: boolean }) {
+    if (!isTopFrame || isOwnSite(url) || url === "about:blank") return true;
+    Linking.openURL(url).catch(() => console.warn(`No app can open ${url}`));
+    return false;
   }
 
   return (
     <WebView<object>
       ref={webView}
       source={source}
-      originWhitelist={[origin]}
+      // `shouldLoad` decides. The whitelist only compares prefixes, so it would let
+      // https://shop.example.evil.example through.
+      originWhitelist={["*"]}
+      onShouldStartLoadWithRequest={shouldLoad}
+      onNavigationStateChange={handleNavigation}
       onMessage={handleMessage}
-      applicationNameForUserAgent={native ? `${USER_AGENT_TOKEN}/${PROTOCOL_VERSION}` : undefined}
-      allowsBackForwardNavigationGestures={!native}
+      applicationNameForUserAgent={`${USER_AGENT_TOKEN}/${PROTOCOL_VERSION}`}
+      allowsBackForwardNavigationGestures
       contentInsetAdjustmentBehavior="never"
       // Left unset, react-native-webview passes 0 to iOS and scrolling loses its momentum.
       decelerationRate="normal"

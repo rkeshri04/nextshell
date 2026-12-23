@@ -1,9 +1,7 @@
-import { useFocusEffect } from "expo-router";
-import { useCallback } from "react";
-import { useShell } from "../experiment";
+import { Shell } from "@nextshell/native";
 
-export default function Root() {
-  const { page, focused } = useShell();
-  useFocusEffect(useCallback(() => focused("root"), [focused]));
-  return page("root", "/");
+const url = process.env.EXPO_PUBLIC_WEB_URL ?? "http://localhost:3000";
+
+export default function App() {
+  return <Shell url={url} title="Orders" />;
 }

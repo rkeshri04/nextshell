@@ -1,1 +1,1 @@
-export { type PageHandle, WebPage } from "./web-page";
+export { Shell } from "./shell";

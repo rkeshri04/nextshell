@@ -10,7 +10,7 @@ test("works as an ordinary website", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Orders" })).toBeVisible();
 });
 
-test("inside the shell, a tap asks native to navigate", async ({ browser }) => {
+test("inside the app, a tap asks the app and Next.js opens its answer", async ({ browser }) => {
   const context = await browser.newContext({ userAgent: "Test NextShell/1", hasTouch: true });
   const page = await context.newPage();
   await page.addInitScript(() => {
@@ -31,22 +31,28 @@ test("inside the shell, a tap asks native to navigate", async ({ browser }) => {
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-native", "");
   await expect(page.locator("nav")).toBeHidden();
-  await expect.poll(sent).toContainEqual({ type: "ready", protocol: 1, path: "/" });
+  await expect.poll(sent).toContainEqual({ type: "ready", protocol: 1 });
 
-  await receive({
-    type: "init",
-    protocol: 1,
-    platform: "ios",
-    screenId: "root",
-    capabilities: ["navigate"],
-  });
   await page.getByRole("link", { name: "#1099" }).tap();
   await expect
     .poll(sent)
     .toContainEqual({ type: "navigate", path: "/orders/1099", title: "Order 1099" });
   await expect(page).toHaveURL("/");
 
-  await receive({ type: "replace", path: "/orders/1098" });
-  await expect(page).toHaveURL("/orders/1098");
+  await receive({ type: "push", path: "/orders/1099" });
+  await expect(page).toHaveURL("/orders/1099");
   await context.close();
+});
+
+test("going back restores the scroll position", async ({ page }) => {
+  await page.goto("/");
+  const link = page.getByRole("link", { name: "#1050" });
+  await link.scrollIntoViewIfNeeded();
+  const scrollY = await page.evaluate(() => window.scrollY);
+  expect(scrollY).toBeGreaterThan(0);
+  await link.tap();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page).toHaveURL("/orders/1050");
+  await page.goBack();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrollY);
 });

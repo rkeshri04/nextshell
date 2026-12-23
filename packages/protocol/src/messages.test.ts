@@ -9,13 +9,13 @@ test("accepts valid messages as objects or JSON", () => {
 });
 
 test("keeps unknown fields, so newer peers can add them", () => {
-  expect(parseWebToNative({ type: "intent", path: "/", extra: 1 })).not.toBeNull();
+  expect(parseWebToNative({ type: "navigate", path: "/", extra: 1 })).not.toBeNull();
 });
 
 test.each([
   ["unknown type", { type: "nope" }],
   ["inherited key as type", { type: "toString" }],
-  ["wrong direction", { type: "prefetch", path: "/" }],
+  ["wrong direction", { type: "push", path: "/" }],
   ["missing field", { type: "navigate" }],
   ["wrong field type", { type: "navigate", path: "/", title: 1 }],
   ["absolute URL", { type: "navigate", path: "https://evil.example" }],
@@ -29,14 +29,14 @@ test.each([
 });
 
 test("validates native messages", () => {
-  const init = { type: "init", protocol: 1, platform: "ios", screenId: "a", capabilities: ["x"] };
-  expect(parseNativeToWeb(init)).toEqual(init);
-  expect(parseNativeToWeb({ ...init, capabilities: [1] })).toBeNull();
+  const push = { type: "push", path: "/orders/1" };
+  expect(parseNativeToWeb(push)).toEqual(push);
+  expect(parseNativeToWeb({ type: "push", path: "https://evil.example" })).toBeNull();
 });
 
 test("injected scripts can't be broken out of", () => {
   const path = `/"});alert(1);//</script>\u2028`;
-  const script = toInjectedScript({ type: "replace", path });
+  const script = toInjectedScript({ type: "push", path });
   expect(script).not.toMatch(/<|\u2028/);
   let detail: unknown;
   const window = { dispatchEvent: (e: { detail: unknown }) => (detail = e.detail) };
@@ -47,5 +47,5 @@ test("injected scripts can't be broken out of", () => {
     }
   }
   new Function("window", "CustomEvent", script)(window, CustomEvent);
-  expect(detail).toEqual({ type: "replace", path });
+  expect(detail).toEqual({ type: "push", path });
 });

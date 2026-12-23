@@ -6,32 +6,19 @@ export const USER_AGENT_TOKEN = "NextShell";
 
 export type WebToNative =
   /** The page has hydrated and can receive messages. */
-  | { type: "ready"; protocol: number; path: string }
-  /** A finger landed on a link. */
-  | { type: "intent"; path: string }
-  | { type: "navigate"; path: string; title?: string }
-  /** A timing mark in epoch milliseconds, which are comparable across webviews on one device. */
-  | { type: "mark"; name: string; path: string; at: number };
+  | { type: "ready"; protocol: number }
+  /** A link to another page was followed. The app decides how to open it. */
+  | { type: "navigate"; path: string; title?: string };
 
 export type NativeToWeb =
-  | {
-      type: "init";
-      protocol: number;
-      platform: "ios" | "android";
-      screenId: string;
-      capabilities: string[];
-    }
-  | { type: "prefetch"; path: string }
   /** Go to a path with the page's own Next.js router. */
-  | { type: "replace"; path: string };
+  { type: "push"; path: string };
 
 type Check = (value: unknown) => boolean;
 
 const string: Check = (v) => typeof v === "string";
 const number: Check = (v) => typeof v === "number" && Number.isFinite(v);
 const optionalString: Check = (v) => v === undefined || string(v);
-const strings: Check = (v) => Array.isArray(v) && v.every(string);
-const platform: Check = (v) => v === "ios" || v === "android";
 /** A same-site path. `//host` and `/\host` are rejected because browsers read them as other origins. */
 const path: Check = (v) => typeof v === "string" && /^\/(?![/\\])/.test(v);
 
@@ -40,16 +27,12 @@ type Schema<M extends { type: string }> = {
 };
 
 const webToNative: Schema<WebToNative> = {
-  ready: { protocol: number, path },
-  intent: { path },
+  ready: { protocol: number },
   navigate: { path, title: optionalString },
-  mark: { name: string, path, at: number },
 };
 
 const nativeToWeb: Schema<NativeToWeb> = {
-  init: { protocol: number, platform, screenId: string, capabilities: strings },
-  prefetch: { path },
-  replace: { path },
+  push: { path },
 };
 
 function parse(schema: Record<string, Record<string, Check>>, input: unknown) {
