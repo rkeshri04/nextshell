@@ -56,28 +56,34 @@ the tap, including the 400 ms demo delay. Small samples, mixing manual and autom
   reported itself as visible, so iOS did not throttle it.
 - Mode P has not been run. How the modes feel is still to be judged by hand.
 
-### Decision: mode A, one webview per tab
+### Decision: mode C, a preloaded webview for each page
 
-Decided on 23 December 2026. By hand on the iPhone, all three modes felt the same, and A and C took
-about as long to show content. The brief said to simplify unless C was clearly better.
+Decided on 23 December 2026, during milestone 2. By hand, all three modes first felt the same, and we
+chose mode A because the brief said to simplify unless C was clearly better. Next to a real native
+screen the difference showed: on an order, swiping back inside the webview bounced unless the finger
+went far across the screen. About, a native screen, felt right.
 
-- We gain a smaller codebase, lower memory use, and no need for `react-native-teleport`.
-- We give up the native slide for each link and a previous page that stays live underneath.
-- Mode C worked on the iPhone, so it is a proven fallback. Its code is in git at `bebb361`.
+From WebKit's source, the webview has its own swipe gesture. UIKit decides whether it finishes, and
+neither WebKit nor `react-native-webview` has a setting for it. Only a native screen for each page
+gives the same swipe as About.
+
+- We gain the native slide and swipe, and a previous page that stays live underneath.
+- We give up memory, a smaller codebase, and one more library, `react-native-teleport`.
 
 ## Milestone 2
 
-Checks by hand were done on an iPhone 14 Pro with a Release app on 23 December 2026.
+The checks by hand below were done on an iPhone 14 Pro with a Release app on 23 December 2026, before
+web pages became native screens. None has been repeated since.
 
 ### Routes
 
 - The first matching rule wins. A tab's path switches to that tab, even when a rule also matches.
   Other pages default to `push`.
 - Query-only and hash-only changes never reach the app. Next.js handles them.
-- There is no `replace` rule or message. `push` stays in the same webview, so it already keeps
-  in-memory state, and Next.js's own `router.replace()` and `<Link replace>` are untouched.
-- A link to a tab opens that exact path there, on top of whatever the tab was showing. Next.js adds
-  no history entry when the page is already open.
+- There is no `replace` rule. Next.js's own `router.replace()` and `<Link replace>` are untouched and
+  stay in the same screen.
+- Only nextshell's `Link` and `useRouter` open a screen. A plain `next/link` or `<a>` changes the page
+  inside the current one, and a tab's first page then has no back button.
 
 ### One config file
 
@@ -91,11 +97,45 @@ TypeScript from a package installed in `node_modules`, so the published package 
 
 - Built with `Tabs.Host` and `Tabs.Screen` from `react-native-screens`, inside one Expo Router screen.
   Expo's `NativeTabs` needs a route file for every tab.
-- One header sits above all tabs and follows the selected one. Screens opened with `open: "native"`
-  cover the tabs.
+- Screens opened with `open: "native"` cover the tabs.
 - The native tab bar owns the selection. `rejectStaleNavStateUpdates` stops a late update from
   JavaScript from undoing a tab the user has just tapped.
 - By hand, each tab kept its page and scroll position and showed the right title.
+
+### A stack of screens in each tab
+
+- Each tab holds a `ScreenStack` from `react-native-screens`, the native component Expo Router's own
+  stack uses. The shell keeps the list of open pages, in `stacks.ts`.
+- An Expo Router stack in each tab was ruled out because it needs route files, so it can't be built
+  from the config. The newer stack in `react-native-screens/experimental` may change without notice.
+- **A link to a tab** switches to it and closes the pages open there. The first page isn't reloaded or
+  scrolled, unless the link has a different query or hash.
+- Tapping the selected tab again also returns to its first page, or scrolls to the top. That is built
+  into the native tabs.
+- Only the top page of a tab can open another, so a second tap during a push is ignored.
+
+### The preloaded webview
+
+- **The spare waits on the first tab's page.** That page always exists, so site owners have nothing to
+  add, and it already holds the site's shared code. A link to it switches tab, so it is never the page
+  a screen needs. The cost is one extra load of that page at launch and after each opened page, which
+  also counts in the site's analytics.
+- When a page opens, the spare switches to it with `router.replace()`, so its history has nothing to go
+  back to. A plain background covers it until the page reports `opened`. In a desktop browser that
+  came with the loading skeleton, about 20 ms after the request, without waiting for the content.
+- If the spare hasn't loaded yet, the page opens in a new webview at its own address.
+- The next spare is created once the screen has finished sliding in.
+- The spare loads below the status bar, as pages in a screen do, so the page shouldn't shift when it
+  moves.
+- **Prefetch:** 40 ms after a finger lands on a link, the page tells the app and the spare prefetches.
+  Moving the finger cancels it.
+- If iOS kills the spare while it waits, the next page opens blank. Recovery is in milestone 3.
+
+### Going back from code
+
+`router.back()` first goes back within the page, such as after a query change. Otherwise it closes the
+screen. On a tab's first page it does nothing. The header's back button and the swipe always close the
+screen.
 
 ### Space for the tab bar
 
@@ -105,34 +145,16 @@ so sites need no CSS for it. By hand, the last row was clear of the tab bar. On 
 
 ### Native header
 
-- On iOS 26 and later, Expo Router's header is see-through by default and the page starts underneath
-  it. We set `headerTransparent: false`.
-- The header follows the webview's own history and doesn't move with the swipe.
-- `<NativeHeader>` sends its title and buttons with the page's path. The app remembers the title, so
-  it is right straight away when going back. Buttons are removed when the page unmounts, because
-  nothing would answer a tap.
-- The demo's back button shows no page name. iOS squeezed it to "Se…ings" while About slid in.
+- Each screen has its own header, set through `react-native-screens`. It is opaque, because the
+  see-through default on iOS 26 lets the page start underneath it.
+- `<NativeHeader>` sends its title and buttons for the screen it is in. Until then, or once it
+  unmounts, the header shows the link's title, or the tab's, and no buttons.
+- The back button shows no page name. iOS squeezed it to "Se…ings" while About slid in.
 
 ### Zoom
 
 Zoom is turned off through the viewport tag, set by the app, so the site can still be zoomed in a
 browser. CSS `touch-action` alone let some pinches through.
-
-### Swiping back (open)
-
-It was first accepted, then reported by hand after trying it next to a native screen: on an order, the
-page bounces back unless the finger goes far across the screen. About, a native screen, feels right.
-
-From WebKit's source:
-
-- The webview has its own swipe gesture. UIKit decides whether it finishes, and WebKit and
-  `react-native-webview` offer no setting for it.
-- WebKit turns off the newer gesture that starts anywhere on the page, so only the edge works.
-- Our tabs work didn't change any gesture code.
-
-Exactly how UIKit picks the point where it finishes is not public, and we haven't measured it.
-Only a real native screen for each page would give the same swipe as About. That is mode B or C from
-milestone 1, and would reverse the choice of one webview per tab.
 
 ## Scrolling
 
@@ -142,6 +164,7 @@ not iOS's 0.998, and scrolling stops as if it hit a wall. Found by hand on an iP
 ## Not tested
 
 - Android: not built or run. No Android SDK on the development machine.
-- Milestone 2's unit and Playwright tests were updated but not run.
-- On the iPhone: header buttons from `<NativeHeader>`, `useRouter`, `useNative()`, and links to other
-  sites.
+- On the iPhone, since web pages became native screens: everything by hand. That includes swiping back,
+  tabs, titles, header buttons, scrolling, the end of each page and `router.back()`.
+- Links to other sites. The demo has none.
+- How much memory many open pages use.

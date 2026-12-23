@@ -20,7 +20,7 @@ Test results and the reasons behind decisions are in [decisions.md](decisions.md
 **Decided on 23 December 2026: every web page opens as a real iOS screen, using a preloaded webview
 (mode C).** This replaces the earlier decision that day to use one webview per tab (mode A). After
 trying the app next to a real native screen, swiping back inside a webview didn't feel like iOS, and
-the webview has no setting to change that. The code still uses mode A.
+the webview has no setting to change that.
 
 ## Milestone 1: prove the idea (done)
 
@@ -68,10 +68,10 @@ What we give up: more memory, more code, and one more native library (`react-nat
 
 ## Milestone 2: core (in progress)
 
-**Where we are (23 December 2026):** the app on the iPhone has tabs, one config file, native headers
-and the About screen, all with one webview per tab. What's left is changing how web pages open.
+**Where we are (23 December 2026):** all the code is written, and every web page now opens as a native
+screen with a preloaded webview. What's left is checking it by hand on the iPhone.
 
-Checked by hand on the iPhone. All of it must still work after the change:
+Checked by hand before that change, so each needs another look:
 
 - [x] Native header with a title and back button. The title changes on tap, before the page loads
 - [x] Zoom is off in the app. The site can still be zoomed in a normal browser
@@ -81,30 +81,22 @@ Checked by hand on the iPhone. All of it must still work after the change:
 - [x] The end of each page is clear of the tab bar
 - [x] Demo: Settings tab, About as a React Native screen, and a web navbar hidden in the app
 
-Written and installed, but not checked by hand yet:
+Built, but not checked by hand:
 
-- [ ] Web package: `useRouter`, `useNative()` and `<NativeHeader title actions />`
-- [ ] The back button on About no longer shows "Se…ings" while the screen slides in
+- [x] A stack of screens in each tab, with the tab bar still visible
+- [x] Each web page is a native screen, with the webview's own back gesture off
+- [x] One spare webview, moved into the new screen and replaced once it has finished sliding in
+- [x] The spare prefetches the next page when a finger lands on a link
+- [x] Each screen has its own title and header buttons
+- [x] Web package: `useRouter`, `useNative()` and `<NativeHeader title actions />`
+- [x] Unit and Playwright tests match, and pass
+
+Left:
+
+- [ ] Check by hand on the iPhone: swiping back, tabs, titles, header buttons, scrolling, the end of
+      each page and `router.back()`
 - [ ] Links to other sites open in the system browser. The demo has no such link
 - [ ] Android back button, and everything else on Android
-
-Next, in this order:
-
-- [ ] Record the switch to mode C in `decisions.md`. Its "Decision: mode A" and "Swiping back (open)"
-      sections are out of date
-- [ ] Find out how each tab can have its own stack of screens. The tab bar should stay visible, and
-      each tab should keep its open pages. Pushing on the app's main Expo Router stack, as About does,
-      covers the tab bar and is shared by all tabs, so it isn't enough
-- [ ] Open each web page as a native screen with a new webview, and turn off the webview's own back
-      gesture. Try the swipe on the iPhone before going further
-- [ ] Add the preloaded webview with `react-native-teleport`: one spare, loaded behind the app, moved
-      into the new screen, then replaced once the screen has finished sliding in
-- [ ] Prefetch the next page in the spare webview when a finger lands on a link. The page has to tell
-      the app, so this needs a message again
-- [ ] Give each screen its own title and header buttons
-- [ ] Update the message, routing and Playwright tests to match
-- [ ] Check by hand on the iPhone: swiping back, tabs, titles, header buttons, scrolling and the end
-      of each page
 
 Mode C worked on the iPhone in milestone 1. Its code is in git at `bebb361`, mainly
 `apps/demo-native/src/experiment.tsx` and `apps/demo-native/src/app/screen/[id].tsx`. It is an
@@ -118,14 +110,11 @@ What it taught us:
   cleanup loops forever.
 - Ignore a second tap while a screen is already being pushed.
 
-To settle while building:
+Settled while building, with reasons in [decisions.md](decisions.md):
 
-- **What the spare loads first.** The experiment used an empty `/native-shell` page on the site. That
-  is one more setup step for site owners, so look for something simpler first.
-- **Going back from code.** `router.back()` on a page should close its screen, and must never show the
-  spare's first page.
-- **A link to a tab that has open pages.** It currently opens on top of them. iOS apps usually return
-  to the tab's first page.
+- **What the spare loads first:** the first tab's page, so site owners have nothing to add.
+- **Going back from code:** `router.back()` goes back within the page if it can, or closes its screen.
+- **A link to a tab that has open pages:** it closes them and shows the tab's first page.
 
 **Done when:** the demo runs on the iPhone from one config file, with tabs, headers and the About
 screen working, and swiping back from an order feels the same as from About.
