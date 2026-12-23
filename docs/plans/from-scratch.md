@@ -6,7 +6,7 @@ runs it.
 
 Priorities, in order: how it feels on a real phone, simple setup, small codebase.
 
-Test results and the reasons behind decisions are in [decisions.md](decisions.md).
+Test results and the reasons behind decisions are in [decisions.md](../decisions.md).
 
 ## Status
 
@@ -111,7 +111,7 @@ What it taught us:
   cleanup loops forever.
 - Ignore a second tap while a screen is already being pushed.
 
-Settled while building, with reasons in [decisions.md](decisions.md):
+Settled while building, with reasons in [decisions.md](../decisions.md):
 
 - **What the spare loads first:** the first tab's page, so site owners have nothing to add.
 - **Going back from code:** `router.back()` goes back within the page if it can, or closes its screen.
@@ -154,7 +154,7 @@ The demo has a Debug page under Settings that crashes a page or answers with a s
 - [x] CI for lint, types and tests
 
 Built on 23 December 2026. Following the README from a fresh clone ended with the demo running on the
-iPhone. What was tested is in [decisions.md](decisions.md#milestone-4).
+iPhone. What was tested is in [decisions.md](../decisions.md#milestone-4).
 
 Still open:
 
