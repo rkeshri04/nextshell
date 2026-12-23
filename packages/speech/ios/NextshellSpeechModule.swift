@@ -44,7 +44,10 @@ public class NextshellSpeechModule: Module, @unchecked Sendable {
     }
 
     AsyncFunction("stop") { (id: Int) in
-      if #available(iOS 26.0, *) { await self.run(id)?.stop() }
+      guard #available(iOS 26.0, *), let run = await self.run(id) else { return }
+      // The last words come after the microphone has stopped. `release` ends this.
+      await self.stayAwake()
+      await run.stop()
     }
 
     AsyncFunction("cancel") { (id: Int) in
