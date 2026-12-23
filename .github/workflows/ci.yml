@@ -48,7 +48,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm packages
       - run: >-
-          pnpm --filter demo-web add ../../dist/nextshell-web-0.1.0.tgz
+          pnpm --filter demo-web add "$PWD"/dist/nextshell-web-*.tgz
           next@${{ matrix.next }} typescript@${{ matrix.typescript }}
       - run: pnpm --filter demo-web build
       - run: pnpm --filter demo-web exec playwright install --with-deps webkit
