@@ -10,13 +10,13 @@ Test results and the reasons behind decisions are in [decisions.md](../decisions
 
 ## Status
 
-| Milestone         | Status                               |
-| ----------------- | ------------------------------------ |
-| 1. Prove the idea | Done                                 |
-| 2. Core           | Done                                 |
-| 3. Feel           | Done                                 |
-| 4. Release-ready  | Built, waiting for a check by hand   |
-| 5. Real sites     | Fixes tried, options not yet by hand |
+| Milestone         | Status |
+| ----------------- | ------ |
+| 1. Prove the idea | Done   |
+| 2. Core           | Done   |
+| 3. Feel           | Done   |
+| 4. Release-ready  | Done   |
+| 5. Real sites     | Done   |
 
 **Decided on 23 December 2026: every web page opens as a real iOS screen, using a preloaded webview
 (mode C).** This replaces the earlier decision that day to use one webview per tab (mode A). After
