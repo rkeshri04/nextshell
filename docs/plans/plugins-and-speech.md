@@ -15,7 +15,7 @@ Test results and the reasons behind decisions go in [decisions.md](../decisions.
 | 3. Speech plugin                 | a new package     | Waits for phase 2                        |
 | 4. Apple's newer engine          | the speech plugin | Part of phase 3                          |
 
-Next, in a new session: the speech plugin (phase 3). It needs the plugin system, so phase 2 is built first.
+Next, in a new session: the plugin system (phase 2). The speech plugin (phase 3) comes after it.
 
 ## The problem
 
