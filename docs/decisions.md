@@ -481,7 +481,10 @@ On 23 December 2026:
   test playing the app.
 - The demo app with its battery plugin builds in Release and installs on the iPhone 14 Pro.
 
-**Not tested on the iPhone:** the plugin itself, events after the app was minimized, a page that iOS ended,
+By hand on the iPhone, the same day: the demo's battery plugin works, and with its page open, charger
+changes show up after the app was in the background.
+
+**Not tested on the iPhone:** events for a page that was closed when they happened, a page that iOS ended,
 two pages at once, the frame key, and an app without plugins. Android was not built.
 
 ## Scrolling

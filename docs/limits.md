@@ -10,7 +10,7 @@ These apply to version 0.1.
   stay alive.
 - iOS ending the page that is loaded in advance. The next page should then open in a new webview.
 - iPad.
-- Plugins on a phone. They have unit tests and browser tests only.
+- Much of plugins on a phone. Only calls and events for an open page have been tried.
 
 ## Pages
 

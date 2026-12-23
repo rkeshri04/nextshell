@@ -165,7 +165,8 @@ await speech?.call("start", { language: "en-US" });
 **Done when:** the demo's plugin works on the iPhone, its events arrive after the app was minimized, the
 demo site still works in a browser, and an app without plugins behaves as before.
 
-What was [built and tested](../decisions.md#plugin-system). Still to check on the iPhone, with the demo:
+What was [built and tested](../decisions.md#plugin-system). The first three rows below work on the iPhone.
+Still to check are the last two:
 
 | Do this                                                        | Expect                                 |
 | -------------------------------------------------------------- | -------------------------------------- |
