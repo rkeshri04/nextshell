@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      # Fails when Node can't load shell.config.ts.
+      - run: pnpm --filter demo-native exec expo config --type public
+
+  # Tests the built package, as it would be published, instead of the source.
+  browser:
+    name: Playwright, Next.js ${{ matrix.next }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { next: 15, typescript: 5 }
+          - { next: 16, typescript: 6 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm packages
+      - run: >-
+          pnpm --filter demo-web add ../../dist/nextshell-web-0.1.0.tgz
+          next@${{ matrix.next }} typescript@${{ matrix.typescript }}
+      - run: pnpm --filter demo-web build
+      - run: pnpm --filter demo-web exec playwright install --with-deps webkit
+      - run: pnpm --filter demo-web test:e2e
