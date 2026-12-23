@@ -1,6 +1,6 @@
 {
   "name": "@nextshell/web",
-  "version": "0.2.0",
+  "version": "0.4.0",
   "description": "Makes a Next.js site feel native inside a nextshell app",
   "license": "MIT",
   "repository": {

@@ -54,3 +54,56 @@ export function closeKeyboardOnTouch() {
   );
   return () => listeners.abort();
 }
+
+/** Anything smaller isn't a keyboard. */
+const MIN_KEYBOARD_PX = 80;
+/** By then the keyboard is up, and a sheet that moved with it has stopped. */
+const SETTLE_MS = 350;
+
+/**
+ * iOS lays the keyboard over the page, so whatever is fixed to the bottom ends up behind it. While it is
+ * open, this sets two CSS variables on `<html>`: `--nextshell-keyboard`, how much of the page's bottom is
+ * covered, and `--nextshell-height`, how much of its height is left.
+ */
+export function trackKeyboard() {
+  const viewport = window.visualViewport;
+  if (!viewport) return () => {};
+  const root = document.documentElement;
+  let isOpen = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  function clear() {
+    clearTimeout(timer);
+    root.style.removeProperty("--nextshell-keyboard");
+    root.style.removeProperty("--nextshell-height");
+  }
+
+  function update() {
+    if (!viewport) return;
+    const wasOpen = isOpen;
+    isOpen = root.clientHeight - viewport.height > MIN_KEYBOARD_PX;
+    if (!isOpen) {
+      if (wasOpen) clear();
+      return;
+    }
+    // iOS may also have moved the page up, to show the field.
+    const covered = Math.max(0, root.clientHeight - viewport.height - viewport.offsetTop);
+    root.style.setProperty("--nextshell-keyboard", `${Math.round(covered)}px`);
+    root.style.setProperty("--nextshell-height", `${Math.round(viewport.height)}px`);
+    // A sheet that got shorter may have hidden the field. Does nothing while it is in view.
+    if (!wasOpen) {
+      timer = setTimeout(
+        () => document.activeElement?.scrollIntoView({ block: "nearest" }),
+        SETTLE_MS,
+      );
+    }
+  }
+
+  viewport.addEventListener("resize", update);
+  viewport.addEventListener("scroll", update);
+  return () => {
+    viewport.removeEventListener("resize", update);
+    viewport.removeEventListener("scroll", update);
+    clear();
+  };
+}

@@ -58,6 +58,13 @@ test("a theme can leave colors out, but only has hex colors", () => {
   expect(theme(null)).toBeNull();
 });
 
+test("a backdrop is between clear and black", () => {
+  expect(parseWebToNative({ type: "backdrop", opacity: 0.8 })).not.toBeNull();
+  for (const opacity of [-0.1, 1.1, Number.NaN, "0.8"]) {
+    expect(parseWebToNative({ type: "backdrop", opacity })).toBeNull();
+  }
+});
+
 test("only known haptics are accepted", () => {
   expect(parseWebToNative({ type: "haptic", style: "success" })).not.toBeNull();
   expect(parseWebToNative({ type: "haptic", style: "toString" })).toBeNull();

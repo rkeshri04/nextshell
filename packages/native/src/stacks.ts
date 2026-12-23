@@ -13,6 +13,8 @@ export type Page = {
   isFullScreen?: boolean;
   /** Full screen for now, because the page asked for it with `<NativeFullScreen>`. */
   wantsFullScreen?: boolean;
+  /** How dark the backdrop of the dialog it shows is, from 0 to 1. */
+  backdrop?: number;
   /** Shown as a sheet over everything, including the tabs. */
   isSheet?: boolean;
   /** Loaded in advance, behind the tabs. It moves to its screen when its tab is first visited. */
@@ -118,6 +120,7 @@ const unload = (page: Page, place: Place): Page => ({
   isCovered: true,
   // The page asks again once it is back. Until then, the user needs the bars.
   wantsFullScreen: false,
+  backdrop: 0,
   loads: page.loads + 1,
 });
 

@@ -45,6 +45,8 @@ export type WebToNative =
   | { type: "theme"; colors: SiteColors; isDark?: boolean }
   /** The page wants the whole screen, without the app's bars, or no longer does. */
   | { type: "fullScreen"; isFullScreen: boolean }
+  /** How dark the backdrop of the page's dialog is, from 0 to 1. 0 when no dialog is open. */
+  | { type: "backdrop"; opacity: number }
   /** Something changed that other open pages may show. The app passes it on to them. */
   | { type: "broadcast"; name: string; data?: unknown }
   | { type: "haptic"; style: HapticStyle };
@@ -67,6 +69,7 @@ type Check = (value: unknown) => boolean;
 
 const string: Check = (v) => typeof v === "string";
 const number: Check = (v) => typeof v === "number" && Number.isFinite(v);
+const fraction: Check = (v) => typeof v === "number" && v >= 0 && v <= 1;
 const boolean: Check = (v) => typeof v === "boolean";
 const anything: Check = () => true;
 const hapticStyle: Check = (v) => HAPTIC_STYLES.includes(v as HapticStyle);
@@ -99,6 +102,7 @@ const webToNative: Schema<WebToNative> = {
   session: { signedIn: boolean },
   theme: { colors: siteColors, isDark: optionalBoolean },
   fullScreen: { isFullScreen: boolean },
+  backdrop: { opacity: fraction },
   broadcast: { name: string, data: anything },
   haptic: { style: hapticStyle },
 };

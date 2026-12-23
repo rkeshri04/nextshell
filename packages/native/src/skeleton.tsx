@@ -7,7 +7,7 @@ const ROWS = ["a", "b", "c", "d", "e", "f"];
 
 /** Stands in for a page that hasn't painted yet. */
 export function Skeleton() {
-  const { dark } = useTheme();
+  const { colors } = useTheme();
   const opacity = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
@@ -18,7 +18,7 @@ export function Skeleton() {
     return () => pulse.stop();
   }, [opacity]);
 
-  const bone = [styles.bone, { backgroundColor: dark ? "#1c1c1f" : "#ececf0" }];
+  const bone = [styles.bone, { backgroundColor: colors.text }];
   return (
     <Animated.View
       style={[styles.page, { opacity }]}
@@ -39,7 +39,8 @@ export function Skeleton() {
 const styles = StyleSheet.create({
   page: { padding: 16, gap: 28 },
   row: { gap: 10 },
-  bone: { height: 16, borderRadius: 6 },
+  // The text's color, but faint, so it shows on any background.
+  bone: { height: 16, borderRadius: 6, opacity: 0.12 },
   title: { width: "50%", height: 28 },
   shortLine: { width: "65%" },
 });

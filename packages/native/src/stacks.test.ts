@@ -25,6 +25,11 @@ const stacks: Stacks = [
   [createPage(1, "Settings")],
 ];
 
+test("a page that loads again starts without the backdrop of its last dialog", () => {
+  const dark = updatePage(stacks, 4, { backdrop: 0.8 });
+  expect(killPage(dark, 4, {}, 0)[0]?.at(-1)?.backdrop).toBe(0);
+});
+
 test("a page opens on top of its own tab", () => {
   expect(ids(pushPage(stacks, 1, createPage(5, "New")))).toEqual([
     [0, 2, 3, 4],

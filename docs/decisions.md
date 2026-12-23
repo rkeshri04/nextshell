@@ -359,6 +359,18 @@ Reported from the product and written down in the guides. No code changed for th
 `renderTabBar` takes a React Native component. The native tabs stay underneath with their bar hidden, so
 pages, stacks and swiping work the same.
 
+### Dialogs and the keyboard
+
+Reported from the product. Unit tests cover the messages; **none of this has been tried on the iPhone yet**.
+
+- The site reports the backdrop of its dialog with `<NativeBackdrop>`, because the app can't see it. The app
+  darkens the space around the page and a custom tab bar, and the bar takes no touches meanwhile.
+- The keyboard's size comes from the page's `visualViewport`, as CSS variables, and the webview keeps its
+  size. Resizing it would compete with WebKit, which adds its own space for the keyboard.
+- **Dragging a sheet** is done in the page, because the sheet is the site's own element. It starts only when
+  nothing under the finger can scroll that way. With the keyboard open, a drag down closes only the keyboard.
+- The skeleton is the text color, but faint. Its fixed grays didn't show on an off-white background.
+
 ## Scrolling
 
 `decelerationRate="normal"` must be set on the webview. When it is missing, the native default is 0,

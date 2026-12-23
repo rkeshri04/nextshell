@@ -133,6 +133,8 @@ Everything here comes from `@nextshell/web`, and is safe to use in a normal brow
 | `<NativeHeader title actions>`     | Sets the header's title and buttons                                                       | Shows nothing          |
 | `<NativeBackButton>`               | A back button for pages without the header, when there is something to go back to         | Shows nothing          |
 | `<NativeFullScreen>`               | Hides the header and the tab bar while mounted                                            | Does nothing           |
+| `<NativeBackdrop opacity>`         | Darkens the status bar and a custom tab bar while the site shows a dialog                 | Does nothing           |
+| `<NativeSheetHandle onClose>`      | Lets a finger drag the site's own bottom sheet, and close it by dragging down             | Shows nothing          |
 | `<NativeTheme>`                    | Gives the bars the site's colors: `background`, `bar`, `text` and `tint`                  | Does nothing           |
 | `broadcast(name, data?, options?)` | Tells every open page that something changed                                              | Only reaches this page |
 | `useBroadcast(name, onReceive)`    | Runs a function for each broadcast with that name                                         | Same, for this page    |

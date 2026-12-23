@@ -185,6 +185,8 @@ Options, built on 23 December 2026 and not yet tried by hand:
 - [x] Theme colors reported by the site, so the bars match it
 - [x] A `samePage` option on `push()`
 - [x] A `broadcast` that can skip the page that sent it
+- [x] `<NativeBackdrop>`, and CSS variables to keep sheets above the keyboard
+- [x] `<NativeSheetHandle>`, to drag the site's own sheets
 - [ ] Try them on the iPhone, including a custom tab bar
 
 Written down in the guides:

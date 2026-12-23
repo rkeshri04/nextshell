@@ -26,6 +26,7 @@ import {
 import { SafeAreaView } from "react-native-screens/experimental";
 import { Portal, PortalHost, PortalProvider } from "react-native-teleport";
 import { getBackground, type PageBars, resolveRoute, type ShellConfig } from "./config";
+import { Dim } from "./dim";
 import { ErrorScreen } from "./error-screen";
 import { playHaptic } from "./haptics";
 import { PageScreen } from "./page-screen";
@@ -333,6 +334,8 @@ export function Shell({ config, renderTabBar }: Props) {
       }
       case "fullScreen":
         return change((all) => updatePage(all, id, { wantsFullScreen: message.isFullScreen }));
+      case "backdrop":
+        return change((all) => updatePage(all, id, { backdrop: message.opacity }));
       case "haptic":
         return playHaptic(message.style);
       case "broadcast": {
@@ -343,8 +346,9 @@ export function Shell({ config, renderTabBar }: Props) {
   }
 
   function handleDocument(id: number) {
-    if (findPage(id)?.wantsFullScreen) {
-      change((all) => updatePage(all, id, { wantsFullScreen: false }));
+    const page = findPage(id);
+    if (page?.wantsFullScreen || page?.backdrop) {
+      change((all) => updatePage(all, id, { wantsFullScreen: false, backdrop: 0 }));
     }
   }
 
@@ -435,6 +439,10 @@ export function Shell({ config, renderTabBar }: Props) {
   const isTabFullScreen = hasFullScreenPage(stacks[selectedIndex] ?? []);
   const isTabBarHidden = isSignedIn === false || isTabFullScreen;
 
+  const backdrop = stacks[selectedIndex]?.at(-1)?.backdrop ?? 0;
+  // Dark text would be hard to read on a darkened status bar.
+  const hasLightStatusBar = theme.dark || backdrop > 0.3;
+
   const pages = stacks.flat();
   // In the order they were created, so a webview keeps its place when it becomes a screen.
   const portals = (spare ? [...pages, spare] : pages).sort((a, b) => a.id - b.id);
@@ -444,7 +452,7 @@ export function Shell({ config, renderTabBar }: Props) {
       <PortalProvider>
         {/* Each page has its own header. */}
         <Stack.Screen
-          options={{ headerShown: false, statusBarStyle: theme.dark ? "light" : "dark" }}
+          options={{ headerShown: false, statusBarStyle: hasLightStatusBar ? "light" : "dark" }}
         />
         {/* Webviews load here, behind the tabs. Outside the window they wouldn't load on iOS. Once a
           screen has a host with a page's ID, the live webview moves there. */}
@@ -488,32 +496,44 @@ export function Shell({ config, renderTabBar }: Props) {
               >
                 {/* Pages end above the tab bar. If they went on behind it, iOS would only add space to
                 those that scroll, and the bar would cover the end of a page that fills the screen. */}
-                <SafeAreaView
-                  edges={{ bottom: true }}
-                  style={{ backgroundColor: isTabBarHidden ? backgroundColor : edgeColor }}
+                <View
+                  style={[
+                    styles.fill,
+                    { backgroundColor: isTabBarHidden ? backgroundColor : edgeColor },
+                  ]}
                 >
-                  <ScreenStack style={styles.fill} nativeContainerStyle={{ backgroundColor }}>
-                    {stacks[index]?.map((page, depth, stack) => (
-                      <PageScreen
-                        key={page.id}
-                        page={page}
-                        backgroundColor={backgroundColor}
-                        edgeColor={edgeColor}
-                        onAction={(label) => webPages.get(page.id)?.send({ type: "action", label })}
-                        onAppear={depth > 0 ? prepareSpare : undefined}
-                        onClose={(count) => change((all) => closePage(all, page.id, count))}
-                      >
-                        {renderScreenContent(page, depth === stack.length - 1)}
-                      </PageScreen>
-                    ))}
-                  </ScreenStack>
-                </SafeAreaView>
+                  {/* Only shows in the space below the page. */}
+                  <Dim opacity={backdrop} />
+                  <SafeAreaView edges={{ bottom: true }}>
+                    <ScreenStack style={styles.fill} nativeContainerStyle={{ backgroundColor }}>
+                      {stacks[index]?.map((page, depth, stack) => (
+                        <PageScreen
+                          key={page.id}
+                          page={page}
+                          backgroundColor={backgroundColor}
+                          edgeColor={edgeColor}
+                          onAction={(label) =>
+                            webPages.get(page.id)?.send({ type: "action", label })
+                          }
+                          onAppear={depth > 0 ? prepareSpare : undefined}
+                          onClose={(count) => change((all) => closePage(all, page.id, count))}
+                        >
+                          {renderScreenContent(page, depth === stack.length - 1)}
+                        </PageScreen>
+                      ))}
+                    </ScreenStack>
+                  </SafeAreaView>
+                </View>
               </Tabs.Screen>
             ))}
           </Tabs.Host>
         </View>
-        {!isTabBarHidden &&
-          renderTabBar?.({ tabs, selectedIndex, onSelect: handleCustomTabSelected })}
+        {!isTabBarHidden && renderTabBar && (
+          <View aria-hidden={backdrop > 0}>
+            {renderTabBar({ tabs, selectedIndex, onSelect: handleCustomTabSelected })}
+            <Dim opacity={backdrop} />
+          </View>
+        )}
       </PortalProvider>
     </ThemeProvider>
   );

@@ -16,7 +16,7 @@ pnpm install
 pnpm packages
 ```
 
-This creates `nextshell-web-0.2.0.tgz` and `nextshell-native-0.2.0.tgz` in `nextshell/dist`. Your
+This creates `nextshell-web-0.4.0.tgz` and `nextshell-native-0.4.0.tgz` in `nextshell/dist`. Your
 project refers to these files, so keep them. To build the site or app on another machine, copy them
 into your project first and install them from there.
 
@@ -25,7 +25,7 @@ into your project first and install them from there.
 In your site's folder:
 
 ```sh
-npm install ../nextshell/dist/nextshell-web-0.2.0.tgz
+npm install ../nextshell/dist/nextshell-web-0.4.0.tgz
 ```
 
 Add the script and the provider to the root layout, and `suppressHydrationWarning` to `<html>`, because
@@ -95,7 +95,7 @@ cd app
 npx expo install expo-router expo-build-properties expo-constants expo-haptics expo-linking \
   expo-splash-screen react-native-safe-area-context react-native-screens react-native-webview \
   react-native-teleport@1.3.0
-npm install ../nextshell/dist/nextshell-native-0.2.0.tgz
+npm install ../nextshell/dist/nextshell-native-0.4.0.tgz
 npm pkg set main=expo-router/entry
 rm App.tsx index.ts app.json
 mkdir -p src/app
@@ -341,6 +341,28 @@ If your variables only hold numbers, as in older shadcn/ui themes, write `hsl(va
 
 **Go full screen** with a rule, such as `{ path: "/chat/:id", fullScreen: true }`. For part of the time, such
 as while a video plays, render `<NativeFullScreen />` instead. Such a page needs a `<NativeBackButton />` too.
+
+**Dialogs and sheets** need a few things, best done once in your dialog component:
+
+- Render `<NativeBackdrop opacity={0.8} />` while one is open, with the opacity of your own black backdrop.
+  Otherwise the status bar and a custom tab bar stay bright. The native tab bar can't be darkened.
+- iOS lays the keyboard over the page. While it is open, `<html>` has `--nextshell-keyboard`, how much of the
+  bottom is covered, and `--nextshell-height`, the height that is left. A sheet stays above it with:
+
+```css
+.sheet {
+  position: fixed;
+  bottom: var(--nextshell-keyboard, 0px);
+  max-height: calc(var(--nextshell-height, 100dvh) * 0.9);
+  overflow: hidden auto;
+}
+```
+
+- Put `<NativeSheetHandle onClose={close} />` directly inside the sheet. It then follows the finger, and
+  closes after a flick or a long drag down. The sheet's own closing animation takes over from where the finger
+  let go, so give it an end but no start: `@keyframes close { to { transform: translateY(100%); } }`.
+- Don't focus a field while the sheet opens. The keyboard would come up during the animation, and iOS would
+  scroll the page to reach the field. Focus the sheet itself, with `focus({ preventScroll: true })`.
 
 **Stay in the same screen** for steps or filters that have their own address:
 

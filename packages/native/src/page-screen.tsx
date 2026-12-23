@@ -1,9 +1,10 @@
 import type { HeaderAction } from "@nextshell/protocol";
 import { useTheme } from "expo-router";
 import type { ComponentProps, ReactNode } from "react";
-import { Platform, Pressable, StyleSheet, Text } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { ScreenStackHeaderRightView, ScreenStackItem } from "react-native-screens";
 import { SafeAreaView } from "react-native-screens/experimental";
+import { Dim } from "./dim";
 import { isFullScreen, type Page } from "./stacks";
 
 type ScreenProps = ComponentProps<typeof ScreenStackItem>;
@@ -78,9 +79,11 @@ export function PageScreen({
       onHeaderBackButtonClicked={() => onClose(1)} // Android
     >
       {/* Without a header, nothing else keeps the page below the status bar. */}
-      <SafeAreaView edges={{ top: isHeaderHidden }} style={{ backgroundColor: edgeColor }}>
-        {children}
-      </SafeAreaView>
+      <View style={[styles.fill, { backgroundColor: edgeColor }]}>
+        {/* Behind the page, so it only darkens the status bar. The page has its own backdrop. */}
+        <Dim opacity={page.backdrop ?? 0} />
+        <SafeAreaView edges={{ top: isHeaderHidden }}>{children}</SafeAreaView>
+      </View>
     </ScreenStackItem>
   );
 }
@@ -100,4 +103,7 @@ const iosButton = ({ label, icon }: HeaderAction, onAction: Props["onAction"]): 
   onPress: () => onAction(label),
 });
 
-const styles = StyleSheet.create({ androidButton: { padding: 12, fontSize: 16 } });
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  androidButton: { padding: 12, fontSize: 16 },
+});

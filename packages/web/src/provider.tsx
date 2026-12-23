@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useTransition } from "react";
 import { isNative, onNativeMessage, postToNative } from "./bridge";
 import { setCanGoBack } from "./can-go-back";
-import { closeKeyboardOnTouch } from "./keyboard";
+import { closeKeyboardOnTouch, trackKeyboard } from "./keyboard";
 import { afterPaint } from "./paint";
 import { trackPresses } from "./presses";
 import { restoreScroll, trackScroll } from "./scroll";
@@ -39,6 +39,7 @@ export function NativeProvider({ children }: { children: ReactNode }) {
     const stops = [
       trackPresses(),
       closeKeyboardOnTouch(),
+      trackKeyboard(),
       trackScroll((y) => postToNative({ type: "scroll", y })),
     ];
     return () => {
