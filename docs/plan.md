@@ -64,39 +64,31 @@ What we give up: pages change in place instead of sliding in as native screens.
 
 ## Milestone 2: core (in progress)
 
-**Where we are (23 December 2026):** the iPhone app is one webview with a native header. There are no
-tabs yet. Swiping back, the header and turning off zoom were checked by hand on the iPhone and work.
+**Where we are (23 December 2026):** the code is written and installed on the iPhone. Two things are
+left: a check by hand of the newest parts, and a decision about swiping back.
 
-Done:
+Checked by hand on the iPhone:
 
 - [x] Remove the experiment: the mode switch, timings, spare webview and `react-native-teleport`
-- [x] iOS swipe back follows the page history, using Apple's own gesture
 - [x] Native header with a title and back button. The title changes on tap, before the page loads
 - [x] Zoom is off in the app. The site can still be zoomed in a normal browser
-- [x] Links to other sites open in the system browser (not tried on the iPhone)
-- [x] `defineShell` config and route matching, with unit tests. **Not connected to the app yet**
-  - The first matching rule wins
-  - A tab's path switches to that tab, even when a rule also matches
-  - Other same-site paths default to `push`
-  - Query-only and hash-only changes stay on the page. The web package handles these itself
+- [x] `apps/demo-native/shell.config.ts` sets up the app, including its name in `app.config.ts`
+- [x] Native tabs, each with one webview created on first visit and then kept alive
+- [x] Routes shown as React Native screens (`open: "native"`)
+- [x] The end of each page is clear of the tab bar
+- [x] Demo: Settings tab, About as a React Native screen, and a web navbar hidden in the app
 
-Next, in this order:
+Written, not checked by hand yet:
 
-- [ ] Connect the `defineShell` config to the app. It still uses a fixed URL and the title "Orders"
-- [ ] Native tabs, each with one webview created on first visit and then kept alive. Build them from
-      the config with `react-native-screens`, because Expo's `NativeTabs` needs a file for every tab
-- [ ] Routes shown as React Native screens (`open: "native"`)
 - [ ] Web package: `useRouter`, `useNative()` and `<NativeHeader title actions />`
-- [ ] Demo: Settings tab, About as a React Native screen, and a web navbar hidden in the app
-- [ ] Keep the end of each page clear of the tab bar
-- [ ] Android back button: written, but untested
+- [ ] The back button on About no longer shows "Se…ings" while the screen slides in
+- [ ] Links to other sites open in the system browser
+- [ ] Android back button, and everything else on Android
 
-Settled:
+Open:
 
-- **`replace` is gone** as a route rule and as a message. `push` stays in the same webview, so it
-  already keeps in-memory state. Next.js's own `router.replace()` and `<Link replace>` still work.
-- **Swipe back stays as it is.** iOS decides how far a swipe must go, and the webview has no setting
-  for it.
+- [ ] **Swiping back between web pages.** It works, but it often bounces back unless the finger goes
+      far across the screen. See "Swiping back" in [decisions.md](decisions.md)
 
 **Done when:** the demo runs on the iPhone from one config file, with tabs, headers, back navigation
 and the About screen working.
@@ -148,4 +140,4 @@ won't build these, but shouldn't block them either.
 - **Android is untested.** The development Mac has no Android SDK, so nothing has been built or run
   there.
 - **The header doesn't move with the swipe.** The webview's back gesture animates the page, not the
-  native header above it. This was accepted after trying it on the iPhone. Check it again with tabs.
+  native header above it. This was accepted after trying it on the iPhone.
